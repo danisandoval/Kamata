@@ -28,7 +28,7 @@ core::RecordInitialiserSource madeUp() {
   core::RecordInitialiserSource s;
   core::RecordInitialiserValues& v = s.values;
   v.list_unlock_level = 7;
-  v.points_to_unlock = 61;
+  v.team_number = 61;
   v.new_car_notice = -1;
   v.car_state = {{11, 12, 13, 14}};
   v.lap_rank_step = 100;
@@ -152,7 +152,7 @@ void defaultsOfTheThreeDifficulties() {
   CHECK(made.ok());
   if (!made.ok()) return;
   CHECK(made.value.templates[0].difficulty == 0 && made.value.templates[1].difficulty == 1 && made.value.templates[2].difficulty == 2);
-  CHECK(made.value.templates[1].points_to_unlock == 61);
+  CHECK(made.value.templates[1].team_number == 61);
   CHECK(made.value.written[0][0x83] == 1 && made.value.written[0][0x21D8] == 0);   // the pad configuration is not the initialiser's
 }
 

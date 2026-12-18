@@ -1,3 +1,3 @@
-Kamata 1.3.1
-commit 77b660a00865ed891b1d36c503e3780b071dda28
+Kamata 1.4.0
+commit 3962d3f22bbb22521a82dcca7d39eaa6cfe99d8f
 Source link: https://github.com/danisandoval/Kamata

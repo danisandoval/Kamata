@@ -126,7 +126,8 @@ struct Record {
   std::uint8_t challenge_open_count = 0;
   std::array<std::uint8_t, 8> rival_course{};      // [class c][i] at c + 2 * i; 0xFF when beaten
   std::array<CarState, kCarCount> car_state{};
-  std::int8_t points_to_unlock = 0;
+  std::int8_t team_number = 0;                     // the team's car number (two digits on the player's car: the race starts copy it to the hub's +0xDC); the points-to-unlock countdown counts it down
+                                                   // (`take_points_to_unlock`, the game's 0x273FA8: the number falls as the team wins), the factory's number editor sets it (issue #29: named `points_to_unlock` until then)
   std::uint8_t points_unlock_done = 0;
   std::int8_t car_select_choice = 0;               // the car select's gearbox choice (`select_car.cpp` case 9: 0 automatic, 1 manual), the race's hub +0xC8
   std::int8_t emblem_unlock_level = 0;

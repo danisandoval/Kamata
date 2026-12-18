@@ -32,7 +32,7 @@ void defaultProfile(MenuKit& kit, Pool& pool, int player) {
   setByte(pool, kPlayerBytes + player_byte::kColourGroup + base, 0);
 }
 
-// `0x2B0F38`. The record's bytes the game copies are the career fields at those offsets (`points_to_unlock` at 0x83 is the number, `car_select_choice` at 0x85 the first flag, `emblem_variant` at 0x88 the paint,
+// `0x2B0F38`. The record's bytes the game copies are the career fields at those offsets (`team_number` at 0x83 is the number, `car_select_choice` at 0x85 the first flag, `emblem_variant` at 0x88 the paint,
 // `emblem_index` at 0x87 the emblem, `colour_slot` at 0x89 the profile's colour slot), whatever the career calls them.
 void copyProfile(Pool& pool, int player, const career::Record& record) {
   const std::uint32_t base = kPlayerStride * static_cast<std::uint32_t>(player);
@@ -41,7 +41,7 @@ void copyProfile(Pool& pool, int player, const career::Record& record) {
   while (record.name_long[i++] != 0 && i < record.name_long.size());
   for (std::uint32_t k = 0; k < area::kCarBytes; ++k) setByte(pool, kProfileBodyStart + base + k, static_cast<std::uint8_t>(record.car_state[k]));
   setByte(pool, kPlayerBytes + player_byte::kPlayerFlag1 + base, static_cast<std::uint8_t>(record.car_select_choice));
-  setByte(pool, kPlayerBytes + player_byte::kNumber + base, static_cast<std::uint8_t>(record.points_to_unlock));
+  setByte(pool, kPlayerBytes + player_byte::kNumber + base, static_cast<std::uint8_t>(record.team_number));
   setByte(pool, kPlayerBytes + player_byte::kPaint + base, static_cast<std::uint8_t>(record.emblem_variant));
   setByte(pool, kPlayerBytes + player_byte::kEmblem + base, static_cast<std::uint8_t>(record.emblem_index));
   setByte(pool, kProfileColourSlot + base, static_cast<std::uint8_t>(record.colour_slot));

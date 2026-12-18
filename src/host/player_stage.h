@@ -46,6 +46,7 @@ class PlayerStage final : public PlayerRaces {
   bool hasRace() const { return current_ != nullptr; }
   void usePadSetups(const core::LivePadSetups& setups) override { pads_ = setups; }
   void useSoundSteps(const core::LiveSoundSteps& steps) override { sounds_ = steps; }
+  void useTeamName(const std::string& name) override { teamName_ = name; }
   // The settings menu's extra chase camera (ours): the races loaded from now on start with it (a restart is a load too); the race in place keeps its start's.
   void useExtraChaseCamera(bool on) { options_.extraChaseCamera = on; }
   // The settings menu's graphics choices (texture filtering, ray tracing, lighting): the races loaded from now on are prepared with them (`carryGraphicsChoices` reads `options_` at each load).
@@ -82,6 +83,9 @@ class PlayerStage final : public PlayerRaces {
   Vibration vibration_;
   std::optional<core::LivePadSetups> pads_;   // the pads' set-up the menus left (`usePadSetups`); none: the designed one
   core::LiveSoundSteps sounds_ = core::kDefaultSoundSteps;   // the options' volume settings the menus left (`useSoundSteps`): the races loaded from now on start with them (`RaceStart::soundSteps`)
+  std::string teamName_;   // the career's team name the menus left (`useTeamName`): the races loaded from now on show it on their lap and gain signs; empty: the executable's
+  std::string launchedTeamName_;   // the name the load in flight was prepared with
+  std::string inPlaceTeamName_;    // the name the race in place was prepared with (the first race of a run: none); a load keeps the race in place only for the same name
   RumbleSink* rumble_;
   AudioRing* ring_;
   RaceRecordings recordings_;

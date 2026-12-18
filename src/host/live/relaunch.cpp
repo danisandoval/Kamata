@@ -53,16 +53,27 @@ std::string relaunchCommandLine(const std::string& exe, const std::vector<std::s
   return line;
 }
 
-bool relaunch(const std::vector<std::string>& args) {
+std::filesystem::path runningProgramPath() {
 #ifdef _WIN32
   wchar_t exe[32768];
   const DWORD length = GetModuleFileNameW(nullptr, exe, static_cast<DWORD>(std::size(exe)));
-  if (length == 0 || length >= std::size(exe)) return false;
-  std::wstring line = pathFromUtf8(relaunchCommandLine(utf8Of(std::filesystem::path(exe)), args)).wstring();
+  if (length == 0 || length >= std::size(exe)) return {};
+  return std::filesystem::path(exe);
+#else
+  return {};
+#endif
+}
+
+bool relaunch(const std::vector<std::string>& args) {
+#ifdef _WIN32
+  const std::filesystem::path program = runningProgramPath();
+  if (program.empty()) return false;
+  const std::wstring exe = program.wstring();
+  std::wstring line = pathFromUtf8(relaunchCommandLine(utf8Of(program), args)).wstring();
   STARTUPINFOW startup{};
   startup.cb = sizeof startup;
   PROCESS_INFORMATION process{};
-  if (!CreateProcessW(exe, line.data(), nullptr, nullptr, FALSE, 0, nullptr, nullptr, &startup, &process)) return false;
+  if (!CreateProcessW(exe.c_str(), line.data(), nullptr, nullptr, FALSE, 0, nullptr, nullptr, &startup, &process)) return false;
   CloseHandle(process.hThread);
   CloseHandle(process.hProcess);
   return true;

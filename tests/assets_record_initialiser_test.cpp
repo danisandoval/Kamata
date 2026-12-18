@@ -97,7 +97,7 @@ void everyValueIsItsOwn() {
   }
   const core::RecordInitialiserSource& s = read.value;
   CHECK(s.values.list_unlock_level == -5);       // an `addiu`: sign-extended
-  CHECK(s.values.points_to_unlock == 0xBEEF);    // an `ori`: zero-extended
+  CHECK(s.values.team_number == 0xBEEF);    // an `ori`: zero-extended
   CHECK(s.values.new_car_notice == 0x123456);    // a `lui` and its `ori`
   CHECK(s.values.mode1_total_start == 0x123456 && s.values.trial_ext_multiplier == 0x123456);
   CHECK(s.names[0] == 1 && s.names[0x50] == 0x51);

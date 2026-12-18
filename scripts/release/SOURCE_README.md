@@ -117,7 +117,7 @@ Kamata runs on the Steam Deck through Proton at the Deck's 90 Hz, tested in game
 
 #### Portable and Private
 
-Settings, saves, the last replay and the log all live in the folder of `kamata.exe`, so the folder can be moved or copied. Kamata makes no network connection except the optional DLAA download and one request at the start that asks GitHub for the latest release's version number (nothing about the player is sent beyond what any HTTPS request carries; set `check_updates = false` in `kamata.ini` to turn it off), and crash reports stay on your machine.
+Settings, saves, the last replay and the log all live in the folder of `kamata.exe`, so the folder can be moved or copied. Kamata makes no network connection except the optional DLAA download, one request at the start that asks GitHub for the latest release's version number (nothing about the player is sent beyond what any HTTPS request carries; set `check_updates = false` in `kamata.ini` to turn it off) and, only when a newer release is out and the player says Yes, the download of that release's zip from GitHub, checked against the SHA-256 GitHub gives for it and put in place of the program's own files (the player's settings, career and disc are never touched); crash reports stay on your machine.
 
 ## Known Issues
 

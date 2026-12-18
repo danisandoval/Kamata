@@ -1,5 +1,7 @@
 #include "host/update_check.h"
 
+#include <utility>
+
 namespace kamata::host {
 
 namespace {
@@ -31,6 +33,157 @@ std::size_t skipString(std::string_view json, std::size_t from, bool& escaped) {
   }
   return std::string_view::npos;
 }
+
+// ---- A small JSON reader: enough for GitHub's release answer (objects, arrays, strings, plain values) ----
+
+struct Json {
+  enum Kind { Null, Plain, String, Array, Object } kind = Null;
+  std::string text;       // a string's value (escapes decoded), or a number's or literal's characters
+  std::vector<Json> items;
+  std::vector<std::pair<std::string, Json>> members;
+
+  const Json* member(std::string_view key) const {
+    for (const auto& [name, value] : members)
+      if (name == key) return &value;
+    return nullptr;
+  }
+};
+
+class Reader {
+ public:
+  explicit Reader(std::string_view text) : s_(text) {}
+
+  bool document(Json& out) {
+    if (!value(out, 0)) return false;
+    space();
+    return i_ == s_.size();
+  }
+
+ private:
+  void space() {
+    while (i_ < s_.size() && isSpace(s_[i_])) ++i_;
+  }
+
+  static void utf8(unsigned cp, std::string& out) {
+    if (cp < 0x80) {
+      out += static_cast<char>(cp);
+    } else if (cp < 0x800) {
+      out += static_cast<char>(0xc0 | (cp >> 6));
+      out += static_cast<char>(0x80 | (cp & 0x3f));
+    } else {
+      out += static_cast<char>(0xe0 | (cp >> 12));
+      out += static_cast<char>(0x80 | ((cp >> 6) & 0x3f));
+      out += static_cast<char>(0x80 | (cp & 0x3f));
+    }
+  }
+
+  bool string(std::string& out) {
+    if (i_ >= s_.size() || s_[i_] != '"') return false;
+    ++i_;
+    while (i_ < s_.size()) {
+      const char c = s_[i_++];
+      if (c == '"') return true;
+      if (static_cast<unsigned char>(c) < 0x20) return false;
+      if (c != '\\') {
+        out += c;
+        continue;
+      }
+      if (i_ >= s_.size()) return false;
+      const char escape = s_[i_++];
+      switch (escape) {
+        case '"': out += '"'; break;
+        case '\\': out += '\\'; break;
+        case '/': out += '/'; break;
+        case 'b': out += '\b'; break;
+        case 'f': out += '\f'; break;
+        case 'n': out += '\n'; break;
+        case 'r': out += '\r'; break;
+        case 't': out += '\t'; break;
+        case 'u': {
+          if (i_ + 4 > s_.size()) return false;
+          unsigned cp = 0;
+          for (int k = 0; k < 4; ++k) {
+            const char h = s_[i_++];
+            cp <<= 4;
+            if (h >= '0' && h <= '9') cp |= static_cast<unsigned>(h - '0');
+            else if (h >= 'a' && h <= 'f') cp |= static_cast<unsigned>(h - 'a' + 10);
+            else if (h >= 'A' && h <= 'F') cp |= static_cast<unsigned>(h - 'A' + 10);
+            else return false;
+          }
+          utf8(cp >= 0xd800 && cp <= 0xdfff ? static_cast<unsigned>('?') : cp, out);   // a surrogate half: not needed here
+          break;
+        }
+        default: return false;
+      }
+    }
+    return false;
+  }
+
+  bool value(Json& out, int depth) {
+    if (depth > 64) return false;
+    space();
+    if (i_ >= s_.size()) return false;
+    const char c = s_[i_];
+    if (c == '"') {
+      out.kind = Json::String;
+      return string(out.text);
+    }
+    if (c == '{') {
+      out.kind = Json::Object;
+      ++i_;
+      space();
+      if (i_ < s_.size() && s_[i_] == '}') return ++i_, true;
+      for (;;) {
+        space();
+        std::string key;
+        if (!string(key)) return false;
+        space();
+        if (i_ >= s_.size() || s_[i_] != ':') return false;
+        ++i_;
+        Json member;
+        if (!value(member, depth + 1)) return false;
+        out.members.emplace_back(std::move(key), std::move(member));
+        space();
+        if (i_ < s_.size() && s_[i_] == ',') {
+          ++i_;
+          continue;
+        }
+        if (i_ < s_.size() && s_[i_] == '}') return ++i_, true;
+        return false;
+      }
+    }
+    if (c == '[') {
+      out.kind = Json::Array;
+      ++i_;
+      space();
+      if (i_ < s_.size() && s_[i_] == ']') return ++i_, true;
+      for (;;) {
+        Json item;
+        if (!value(item, depth + 1)) return false;
+        out.items.push_back(std::move(item));
+        space();
+        if (i_ < s_.size() && s_[i_] == ',') {
+          ++i_;
+          continue;
+        }
+        if (i_ < s_.size() && s_[i_] == ']') return ++i_, true;
+        return false;
+      }
+    }
+    // A number or a literal: its characters as they are.
+    const std::size_t from = i_;
+    while (i_ < s_.size() && ((s_[i_] >= '0' && s_[i_] <= '9') || (s_[i_] >= 'a' && s_[i_] <= 'z') || s_[i_] == '-' || s_[i_] == '+' || s_[i_] == '.' || s_[i_] == 'E')) ++i_;
+    if (i_ == from) return false;
+    out.text = std::string(s_.substr(from, i_ - from));
+    out.kind = out.text == "null" ? Json::Null : Json::Plain;
+    return true;
+  }
+
+  std::string_view s_;
+  std::size_t i_ = 0;
+};
+
+char lowerAscii(char c) { return c >= 'A' && c <= 'Z' ? static_cast<char>(c - 'A' + 'a') : c; }
 
 }  // namespace
 
@@ -87,6 +240,49 @@ std::optional<std::string> extractTagName(std::string_view json) {
     ++i;
   }
   return std::nullopt;
+}
+
+std::optional<std::string> extractAssetSha256(std::string_view json, std::string_view name) {
+  Json root;
+  if (!Reader(json).document(root) || root.kind != Json::Object) return std::nullopt;
+  const Json* assets = root.member("assets");
+  if (!assets || assets->kind != Json::Array) return std::nullopt;
+  for (const Json& asset : assets->items) {
+    if (asset.kind != Json::Object) continue;
+    const Json* assetName = asset.member("name");
+    if (!assetName || assetName->kind != Json::String || assetName->text != name) continue;
+    const Json* digest = asset.member("digest");
+    constexpr std::string_view kPrefix = "sha256:";
+    if (!digest || digest->kind != Json::String || digest->text.size() != kPrefix.size() + 64 || digest->text.compare(0, kPrefix.size(), kPrefix) != 0) return std::nullopt;
+    std::string hex = digest->text.substr(kPrefix.size());
+    for (char& c : hex) {
+      c = lowerAscii(c);
+      if (!((c >= '0' && c <= '9') || (c >= 'a' && c <= 'f'))) return std::nullopt;
+    }
+    return hex;
+  }
+  return std::nullopt;
+}
+
+std::string assetName(const Version& version) { return "Kamata-" + versionText(version) + "-win64.zip"; }
+
+std::string assetPath(const Version& version) { return "/danisandoval/Kamata/releases/download/v" + versionText(version) + "/" + assetName(version); }
+
+const std::vector<std::string>& updatedFiles() {
+  static const std::vector<std::string> files = {"kamata.exe", "README.txt", "LICENSE", "THIRD_PARTY_NOTICES.txt"};
+  return files;
+}
+
+std::vector<std::string> packageEntries(const Version& version) {
+  std::vector<std::string> entries;
+  for (const std::string& file : updatedFiles()) entries.push_back("Kamata-" + versionText(version) + "/" + file);
+  return entries;
+}
+
+bool updateInPlace(const InPlaceFacts& facts) {
+  std::string name = facts.exeFileName;
+  for (char& c : name) c = lowerAscii(c);
+  return facts.hasDigest && name == "kamata.exe" && facts.folderWritable;
 }
 
 std::optional<Version> updateToOffer(const UpdateQuestion& question) {

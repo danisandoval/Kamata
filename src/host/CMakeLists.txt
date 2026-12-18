@@ -120,31 +120,56 @@ target_link_libraries(kamata_host_precise_clock PUBLIC kamata_core)
 kamata_warnings(kamata_host_precise_clock)
 kamata_sanitize(kamata_host_precise_clock)
 
-# The DLSS add-on of the launcher (K9 AA2, host/live/dlss_addon.h): what asks for and fetches NVIDIA's DLSS files, with the checks that keep a wrong file out. WinHTTP, CNG, WinTrust and DXGI,
-# and miniz's inflate (libchdr's own copy: third_party/PROVENANCE.md). No SDL; its tests link it with a fake fetcher and no network.
-if(WIN32)
-  add_library(kamata_host_dlss_addon STATIC live/dlss_addon.cpp)
-  target_include_directories(kamata_host_dlss_addon PUBLIC ${CMAKE_SOURCE_DIR}/src)
-  get_target_property(KAMATA_MINIZ_DIR miniz SOURCE_DIR)   # the copy libchdr builds (never a path of ours into local/deps)
-  target_include_directories(kamata_host_dlss_addon PRIVATE ${KAMATA_MINIZ_DIR})
-  target_link_libraries(kamata_host_dlss_addon PRIVATE kamata_host_files miniz bcrypt wintrust crypt32 winhttp dxgi)
-  kamata_warnings(kamata_host_dlss_addon)
-  kamata_sanitize(kamata_host_dlss_addon)
-endif()
-
-# The launch's check for a newer release (docs/status/update-check.md): the decisions with no network or window (version, tag, whether to ask), and the one WinHTTP request. No SDL; the tests link each alone,
-# the real request only when KAMATA_UPDATE_NET_TEST=1.
+# The launch's check for a newer release and the updater (docs/status/update-check.md): the decisions with no network, window or file (version, tag, digest, whether to ask), the package's
+# zip reader (miniz's inflate and CRC: libchdr's own copy, third_party/PROVENANCE.md) and the swap of the files. No SDL; the tests link each alone.
+get_target_property(KAMATA_MINIZ_DIR miniz SOURCE_DIR)   # the copy libchdr builds (never a path of ours into local/deps)
 add_library(kamata_host_update_check STATIC update_check.cpp)
 target_include_directories(kamata_host_update_check PUBLIC ${CMAKE_SOURCE_DIR}/src)
 kamata_warnings(kamata_host_update_check)
 kamata_sanitize(kamata_host_update_check)
+
+# The updater's package: the zip read from memory and the swap of the program's files beside the running one (host/update_zip.h, host/update_install.h). Files only, no network.
+add_library(kamata_host_update_install STATIC update_zip.cpp update_install.cpp)
+target_include_directories(kamata_host_update_install PUBLIC ${CMAKE_SOURCE_DIR}/src)
+target_include_directories(kamata_host_update_install PRIVATE ${KAMATA_MINIZ_DIR})
+target_link_libraries(kamata_host_update_install PUBLIC kamata_host_update_check PRIVATE kamata_host_files miniz)
+kamata_warnings(kamata_host_update_install)
+kamata_sanitize(kamata_host_update_install)
+
+# The addresses a download goes to (host/release_url.h): a URL cut into parts and the hosts GitHub's release downloads may use. Pure; the DLSS add-on and the updater share it.
+add_library(kamata_host_release_url STATIC release_url.cpp)
+target_include_directories(kamata_host_release_url PUBLIC ${CMAKE_SOURCE_DIR}/src)
+kamata_warnings(kamata_host_release_url)
+kamata_sanitize(kamata_host_release_url)
+
+# The one HTTPS GET (with the redirects checked) and the SHA-256 of the program's two downloads, the DLSS add-on's and the updater's (host/live/https_get.h). WinHTTP and CNG on Windows; elsewhere it never answers.
+add_library(kamata_host_https_get STATIC live/https_get.cpp)
+target_include_directories(kamata_host_https_get PUBLIC ${CMAKE_SOURCE_DIR}/src)
+target_link_libraries(kamata_host_https_get PUBLIC kamata_host_release_url)
+if(WIN32)
+  target_link_libraries(kamata_host_https_get PRIVATE bcrypt winhttp)
+endif()
+kamata_warnings(kamata_host_https_get)
+kamata_sanitize(kamata_host_https_get)
+
+# The update check's two requests (the latest release's answer, the package): the tests link this and kamata_host_update_check, the real request only when KAMATA_UPDATE_NET_TEST=1.
 add_library(kamata_host_update_fetch STATIC live/update_fetch.cpp)
 target_include_directories(kamata_host_update_fetch PUBLIC ${CMAKE_SOURCE_DIR}/src)
-if(WIN32)
-  target_link_libraries(kamata_host_update_fetch PRIVATE winhttp)
-endif()
+target_link_libraries(kamata_host_update_fetch PUBLIC kamata_host_update_check kamata_host_release_url kamata_host_https_get)
 kamata_warnings(kamata_host_update_fetch)
 kamata_sanitize(kamata_host_update_fetch)
+
+# The DLSS add-on of the launcher (K9 AA2, host/live/dlss_addon.h): what asks for and fetches NVIDIA's DLSS files, with the checks that keep a wrong file out. WinTrust and DXGI, the shared HTTPS GET and SHA-256,
+# and miniz's inflate. No SDL; its tests link it with a fake fetcher and no network.
+if(WIN32)
+  add_library(kamata_host_dlss_addon STATIC live/dlss_addon.cpp)
+  target_include_directories(kamata_host_dlss_addon PUBLIC ${CMAKE_SOURCE_DIR}/src)
+  target_include_directories(kamata_host_dlss_addon PRIVATE ${KAMATA_MINIZ_DIR})
+  target_link_libraries(kamata_host_dlss_addon PUBLIC kamata_host_https_get)
+  target_link_libraries(kamata_host_dlss_addon PRIVATE kamata_host_files miniz wintrust crypt32 dxgi)
+  kamata_warnings(kamata_host_dlss_addon)
+  kamata_sanitize(kamata_host_dlss_addon)
+endif()
 
 # The opening cinematic's pictures on the GPU (a recorder for the scene's ticks, the screen pass for the cards'): shared by the windowed run and `kamatatool cinematic-frame`.
 add_library(kamata_host_cinematic_pictures STATIC live/cinematic_pictures.cpp live/character_skin_check.cpp)
@@ -188,7 +213,7 @@ if(KAMATA_BUILD_HOST)
   target_link_libraries(kamata_host_live PUBLIC SDL3::SDL3-static kamata_host_precise_clock kamata_host_settings_menu kamata_ui_pc_settings kamata_host_race kamata_host_cinematic_pictures kamata_render_execute kamata_frame_log_sink kamata_render_frame kamata_render_logo_pass kamata_render_screen_pass kamata_render_hud kamata_render_present kamata_rhi kamata_host_disc_setup kamata_core)
   target_link_libraries(kamata_host_live PRIVATE kamata_profile)
   if(KAMATA_PLATFORM_WINDOWS)
-    target_link_libraries(kamata_host_live PRIVATE kamata_host_dlss_addon kamata_host_update_check kamata_host_update_fetch)
+    target_link_libraries(kamata_host_live PRIVATE kamata_host_dlss_addon kamata_host_update_check kamata_host_update_install kamata_host_update_fetch kamata_host_https_get kamata_host_files)
   endif()
   if(WIN32)
     target_link_libraries(kamata_host_live PRIVATE shell32 ole32 uuid comctl32 gdi32 dbghelp)   # the launch's dialogs and the known folders (host/live/launch_dialogs.h, user_data.h); the crash dump (host/live/crash_dump.h)

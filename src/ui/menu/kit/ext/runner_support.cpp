@@ -67,7 +67,8 @@ void teamPaint(MenuKit& kit, Site site) {
     const career::Rgb& rgb = record.team_colours[slot][row];
     colours[row] = rgb.r | (static_cast<std::uint32_t>(rgb.g) << 8) | (static_cast<std::uint32_t>(rgb.b) << 16);
   }
-  sceneWords(kit, view::kindOf(view::MenuSceneKind::CarPaint), site, {colours[0], colours[1], colours[2], colours[3]});
+  sceneWords(kit, view::kindOf(view::MenuSceneKind::CarPaint), site, {colours[0], colours[1], colours[2], colours[3], static_cast<std::uint32_t>(static_cast<std::int32_t>(record.team_number)),
+                                                                        static_cast<std::uint32_t>(static_cast<std::int32_t>(record.emblem_index)), static_cast<std::uint32_t>(static_cast<std::int32_t>(record.emblem_variant))});
 }
 
 }  // namespace kamata::ui::menu::kit::ext::runner

@@ -133,7 +133,7 @@ career::Record random_record(Rng& rng) {
   static constexpr std::uint32_t kLevels[] = {10, 13, 14, 0, 11, 0xFFFFFFFFu};
   r.list_unlock_level = rng.below(3) == 0 ? rng.u32() % 20 : kLevels[rng.below(6)];
   r.gp_progress = static_cast<std::int8_t>(static_cast<int>(rng.below(10)) - 3);
-  r.points_to_unlock = static_cast<std::int8_t>(rng.below(4) == 0 ? rng.u32() >> 24 : rng.below(30));
+  r.team_number = static_cast<std::int8_t>(rng.below(4) == 0 ? rng.u32() >> 24 : rng.below(30));
   r.points_unlock_done = static_cast<std::uint8_t>(rng.below(4) == 0 ? 1 : (rng.below(8) == 0 ? rng.u32() >> 24 : 0));
   r.race_count = static_cast<std::uint16_t>(rng.below(3) == 0 ? 9998 + rng.below(3) : rng.u32() >> 16);
   r.emblem_index = static_cast<std::int8_t>(rng.below(5) == 0 ? static_cast<int>(rng.u32() >> 24) : static_cast<int>(rng.below(3)));

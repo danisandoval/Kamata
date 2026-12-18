@@ -156,6 +156,7 @@ core::Outcome<assets::RenderAssets> DiscGame::renderAssets(const RaceSelection& 
     assets::RaceCarRequest request;
     request.model = car.model;
     request.bodyVariant = car.bodyVariant;
+    request.partSet = car.partSet;   // the wheel type (issue #29)
     request.colour = car.colour;
     if (car.number >= 0) request.number = static_cast<std::uint32_t>(car.number);
     if (car.colour < 0) {

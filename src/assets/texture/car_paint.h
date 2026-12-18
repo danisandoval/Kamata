@@ -21,6 +21,9 @@ namespace kamata::assets {
 // The four colours of a car (red, green, blue each): the paint blends them in pairs into the palette ramps.
 using CarColours = std::array<std::array<std::uint8_t, 3>, 4>;
 
+// The first of the special cars' models (12 up): they carry no number, and the menus' loads take them with body variant and part set 0 (`0x274240`, `0x2694D0`).
+inline constexpr std::int32_t kFirstSpecialCarModel = 12;
+
 struct CarPaint {
   CarColours colours{};
   std::optional<std::uint32_t> number;  // none: the car carries no number (the entry's number word is negative); only its two lowest decimal digits are shown

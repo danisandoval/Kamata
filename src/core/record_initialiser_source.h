@@ -14,7 +14,7 @@ inline constexpr std::size_t kInitialiserNameBytes = 0x51;   // the table of def
 // The values of the function's code that are not 0 and 1 (every flag, counter step and fill the function writes with those is the port's logic).
 struct RecordInitialiserValues {
   std::int32_t list_unlock_level = 0;          // the word at slot offset 0x231C
-  std::int32_t points_to_unlock = 0;           // the byte at 0x083
+  std::int32_t team_number = 0;           // the byte at 0x083
   std::int32_t new_car_notice = 0;             // the byte at 0x08B
   std::array<std::int32_t, 4> car_state{};     // the bytes at 0x060, 0x061, 0x064, 0x065
   std::int32_t lap_rank_step = 0;              // the Time Attack lap times: the step from one rank to the next

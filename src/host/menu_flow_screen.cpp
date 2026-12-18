@@ -12,6 +12,7 @@
 #include "host/menu_pad_words.h"
 #include "host/menu_sound.h"
 #include "host/record_sound_steps.h"
+#include "host/record_team_name.h"
 #include "ui/loading/loading_look.h"
 #include "ui/menu/kit/menu_pads.h"
 #include "ui/menu/screens/vs_entry/vs_entry.h"
@@ -249,7 +250,7 @@ flow::ScreenStatus MenuFlowScreen::finish(const ui::menu::MenuResult& result) {
       }
       const MenuRaceChoice choice{result.payload[ui::menu::race_start::kCourse], result.payload[ui::menu::race_start::kTimeOfDay], result.payload[ui::menu::race_start::kClass],
                                   result.payload[ui::menu::race_start::kRound],  result.payload[ui::menu::race_start::kLaps],      result.payload[ui::menu::race_start::kReverse],
-                                  result.payload[ui::menu::race_start::kCar],    result.payload[ui::menu::race_start::kPoints],
+                                  result.payload[ui::menu::race_start::kCar],    result.payload[ui::menu::race_start::kNumber],
                                   static_cast<std::int32_t>(result.payload[ui::menu::race_start::kTrack]), result.payload[ui::menu::race_start::kMode],
                                   result.payload[ui::menu::race_start::kVariant]};
       // The VS menu's race (mode 6) is the VS machine's pool, not the runner's words: the rules and both players' cars (D2009).
@@ -271,6 +272,7 @@ flow::ScreenStatus MenuFlowScreen::finish(const ui::menu::MenuResult& result) {
       startRaceWords();
       parts_.races->usePadSetups(livePads_);   // what the controller pages left (K8 U4d)
       parts_.races->useSoundSteps(soundStepsOf(record_));   // and the sound page's volumes, which the race's sound reads in place (0x334380)
+      parts_.races->useTeamName(teamNameOf(record_));   // and the team's name, which the lap and gain signs draw (issue #29)
       parts_.races->load(start.value);
       exit_ = flow::ScreenExit::RaceChosen;
       return flow::ScreenStatus::Done;

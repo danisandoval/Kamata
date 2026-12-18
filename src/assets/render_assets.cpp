@@ -160,11 +160,11 @@ core::Status liftRenderScenery(GameFiles& game, std::uint32_t courseGroup, std::
   return core::done();
 }
 
-// The chains of a model's variant and part-set bundles for a body variant (the same for every car of the model and variant).
-core::Status readBundles(GameFiles& game, std::size_t bodyEntry, std::int32_t variant, const std::string& car, CarChainSet& set) {
+// The chains of a model's variant bundle for a body variant and its part-set bundle for a part set (`0x22C598`: entries `+1` plus the body variant and `+7` plus the part set).
+core::Status readBundles(GameFiles& game, std::size_t bodyEntry, std::int32_t variant, std::int32_t partSet, const std::string& car, CarChainSet& set) {
   const auto variants = game.archive().readUnpacked(bodyEntry + kCarVariantBundleEntry + static_cast<std::size_t>(variant));
   if (!variants.ok()) return core::failed(car + ": the texture bundle: " + variants.error);
-  const auto parts = game.archive().readUnpacked(bodyEntry + kCarPartSetBundleEntry + static_cast<std::size_t>(variant));
+  const auto parts = game.archive().readUnpacked(bodyEntry + kCarPartSetBundleEntry + static_cast<std::size_t>(partSet));
   if (!parts.ok()) return core::failed(car + ": the part-set bundle: " + parts.error);
   for (std::size_t i = 0; i < kCarVariantChains; ++i) {
     auto chain = carBundleChain(variants.value, kCarVariantChains, i);
@@ -243,6 +243,7 @@ core::Status prepareRenderCar(GameFiles& game, const ExecutableImage& image, con
   if (request.bodyVariant < 0 || request.bodyVariant >= kCarBodyVariants) {
     return core::failed(car + ": the body variant " + std::to_string(request.bodyVariant) + " is not 0 to " + std::to_string(kCarBodyVariants - 1));
   }
+  if (request.partSet < 0 || request.partSet >= kCarPartSets) return core::failed(car + ": the part set " + std::to_string(request.partSet) + " is not 0 to " + std::to_string(kCarPartSets - 1));
   const std::size_t bodyEntry = geometry.firstCarEntry + std::size_t{geometry.entriesPerCar} * static_cast<std::size_t>(request.model);
   if (assets.carModels.count(request.model) == 0) {
     const auto body = game.archive().readUnpacked(bodyEntry);
@@ -267,7 +268,7 @@ core::Status prepareRenderCar(GameFiles& game, const ExecutableImage& image, con
   }
   if (const core::Status painted = paintCarTextureFile(file.value, paint, image, release.paint); !painted.ok()) return core::failed(car + ": the paint: " + painted.error);
   out.name = car;
-  if (const core::Status bundles = readBundles(game, bodyEntry, request.bodyVariant, car, out.chains); !bundles.ok()) return bundles;
+  if (const core::Status bundles = readBundles(game, bodyEntry, request.bodyVariant, request.partSet, car, out.chains); !bundles.ok()) return bundles;
   for (std::size_t section = 0; section < out.chains.painted.size(); ++section) {
     auto stream = carSectionStream(file.value, section, image);
     if (!stream.ok()) return core::failed(car + ": the texture: " + stream.error);
@@ -275,6 +276,7 @@ core::Status prepareRenderCar(GameFiles& game, const ExecutableImage& image, con
   }
   out.car.model = request.model;
   out.car.bodyVariant = request.bodyVariant;
+  out.car.partSet = request.partSet;
   return core::done();
 }
 

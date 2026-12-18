@@ -41,14 +41,17 @@ constexpr std::uint32_t kStartYaw = 0x333A3C, kYawWrap = 0x333A40, kYawTurn = 0x
 constexpr double kYawStep = 0.01;                                    // the turn a tick, added in double (`0x2D2DD0`, `0x2D11D8`, `0x2D1A70`)
 constexpr int kScene = 0x48, kHeading = 0x24, kArrows = 0x36, kOk = 0x5A, kCounterMost = 0x6C;
 
-// The player's colour set `group` as the host paints it (each swatch red | green << 8 | blue << 16).
-void playerPaint(MenuKit& kit, Site site, const Pool& pool, std::uint32_t player, std::int32_t group) {
+// The player's colour set `group` as the host paints it (each swatch red | green << 8 | blue << 16), with the player's number and the load's column and row (the style and the wheel type).
+void playerPaint(MenuKit& kit, Site site, const Pool& pool, std::uint32_t player, std::int32_t group, std::int32_t column, std::int32_t row) {
   std::uint32_t colours[4];
   for (std::uint32_t swatch = 0; swatch < 4; ++swatch) {
     const std::uint32_t at = areaAddress(player, area::kColours + area::kColourSetBytes * static_cast<std::uint32_t>(group) + area::kSwatchBytes * swatch);
     colours[swatch] = (wordAt(pool, at) & 0xFFu) | ((wordAt(pool, at + 4) & 0xFFu) << 8) | ((wordAt(pool, at + 8) & 0xFFu) << 16);
   }
-  runner::sceneWords(kit, view::kindOf(view::MenuSceneKind::CarPaint), site, {colours[0], colours[1], colours[2], colours[3]});
+  // [4] the player's number: `0x274240` paints the record's byte 0x83, which the VS page holds the player's number in while it loads (`vs_player_car.cpp`); [5] and [6] the load's style and wheel type.
+  runner::sceneWords(kit, view::kindOf(view::MenuSceneKind::CarPaint), site,
+                     {colours[0], colours[1], colours[2], colours[3], static_cast<std::uint32_t>(static_cast<std::int32_t>(areaByte(pool, player, player_byte::kNumber))),
+                      static_cast<std::uint32_t>(column), static_cast<std::uint32_t>(row)});
 }
 
 // The model's load (`0x274240(model, column, row)`, polled), then the scene: the camera of the car's row, the car turning, its paint.
@@ -75,7 +78,7 @@ void drawScene(MenuKit& kit, Pool& pool, std::uint32_t player) {
   runner::sceneWords(kit, view::kindOf(view::MenuSceneKind::VsCar), kCarScene, {static_cast<std::uint32_t>(row), playerWord(pool, player_word::kYaw), classCar(row) ? 1u : 0u});
   runner::sceneWords(kit, view::kindOf(view::MenuSceneKind::VsCarSet), runner::kSiteAddition,
                      {static_cast<std::uint32_t>(row), playerWord(pool, player_word::kPaintColumn), playerWord(pool, player_word::kPaintRow)});
-  if (classCar(row)) playerPaint(kit, kCarPaint, pool, player, signedWord(pool, player_word::kColourGroup));   // `0x22BE78(0, swatches)`
+  if (classCar(row)) playerPaint(kit, kCarPaint, pool, player, signedWord(pool, player_word::kColourGroup), signedWord(pool, player_word::kPaintColumn), signedWord(pool, player_word::kPaintRow));   // `0x22BE78(0, swatches)`
 }
 
 // A name or a label centred on `x` in font 5 at `y`, then its panel sprite (drawn at the sprite's own place) and the packet after it.

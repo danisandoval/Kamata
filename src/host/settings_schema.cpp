@@ -201,7 +201,7 @@ const std::vector<Key>& keys() {
       {"kamata", "settings_shown", [](const std::string& v, PlayerSettings& s, std::string& why) { why = "settings_shown is true or false"; return readBool(v, s.settingsShown); },
        "; true once the settings menu (Select, or F1) has been shown at the first start; set it to false to see it again at the next start.", "false"},
       {"kamata", "check_updates", [](const std::string& v, PlayerSettings& s, std::string& why) { why = "check_updates is true or false"; return readBool(v, s.checkUpdates); },
-       "; true: at the start Kamata asks GitHub for the number of the latest release and, when it is newer than this one, asks once whether to open the download page (nothing is downloaded or installed).\n"
+       "; true: at the start Kamata asks GitHub for the number of the latest release and, when it is newer than this one, asks once whether to update (it downloads the new version from GitHub only if you say yes) or, where it cannot update itself, whether to open the download page.\n"
        "; false: no connection is made. The environment variable KAMATA_NO_UPDATE_CHECK (any text) also turns it off.", "true"},
       {"kamata", "update_notified", [](const std::string& v, PlayerSettings& s, std::string&) { s.updateNotified = v; return true; },
        "; The release you were last asked about (written by Kamata); you are asked again only for a later one. Empty: none.", ""},

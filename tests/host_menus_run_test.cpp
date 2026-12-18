@@ -26,6 +26,8 @@
 #include "host/menu_flow_screen.h"
 #include "host/default_race.h"
 #include "host/menu_race_start.h"
+#include "host/prepared_race.h"
+#include "host/record_team_name.h"
 #include "host/menu_mode_band.h"
 #include "host/menu_text_bank.h"
 #include "host/menu_pad_driver.h"
@@ -207,7 +209,7 @@ void vsChoiceUnit() {
 void raceUnit() {
   career::Record record;
   record.difficulty = 1;
-  host::MenuRaceChoice choice{2, 0, 0, 0, 3, 0, 0, 0};   // the owner's path: course group 2, day, class 0 round 0, 3 laps
+  host::MenuRaceChoice choice{2, 0, 0, 0, 3, 0, 0, 7};   // the owner's path: course group 2, day, class 0 round 0, 3 laps, team number 7 (the designed race's)
   auto start = host::raceStartOfMenus(choice, record, kNoCars);
   CHECK(start.ok());
   if (start.ok()) {
@@ -238,6 +240,26 @@ void raceUnit() {
   CHECK(start.ok() && start.value.config.trackChoice == 7);   // the course card's music is the race's track (playtest 3)
   start = host::raceStartOfMenus({2, 0, 0, 0, 3, 0, 0, 0, -1}, record, kNoCars);
   CHECK(start.ok() && start.value.config.trackChoice == -1);   // none
+  // The team's number is the player's car's (issue #29: every runner copies the record's byte 0x83 to the hub's +0xDC; the car was number 7, the designed race's, whatever the factory set), in every mode.
+  for (const std::uint32_t mode : {0u, 2u, 3u}) {
+    start = host::raceStartOfMenus({.course = 2, .laps = 3, .number = 42, .mode = mode}, record, kNoCars);
+    CHECK(start.ok() && start.value.selection.players[0].number == 42);
+  }
+  // Issue #29: the career's team name (the record's `name_long` up to its terminator) is the lap and gain signs' name; an unnamed slot shows the executable's default.
+  {
+    career::Record named;
+    CHECK(host::teamNameOf(named).empty());
+    const char kName[] = "KAMATA RT";
+    std::copy(kName, kName + sizeof kName - 1, named.name_long.begin());
+    CHECK(host::teamNameOf(named) == "KAMATA RT");
+    named.name_long.fill('W');   // a full name: the terminator is the array's last byte, which this record lacks
+    CHECK(host::teamNameOf(named).size() == named.name_long.size());
+    assets::HudArt art;
+    art.signTexts.rival = "R.T.SOLVALOU";
+    CHECK(host::hudTeamName(art, "KAMATA RT") == "KAMATA RT" && host::hudTeamName(art, "") == "R.T.SOLVALOU");
+  }
+  start = host::raceStartOfMenus({.course = 2, .laps = 3, .number = 0xFFFFFFFFu}, record, kNoCars);
+  CHECK(start.ok() && start.value.selection.players[0].number == -1);   // the payload's word is the record's byte sign-extended, as the game's `lb`
   // The other runners' choices are routed by their mode word (playtest 3): the course list's words for the Time Attack and the Free Run (no laps word: the recording's 3), the opponent for the Duel (4 is Battle
   // Royal's five cars), the fixed words of the 99 Trial and Pac-Man; a mode word no runner writes is refused.
   start = host::raceStartOfMenus({.course = 4, .timeOfDay = 2, .laps = 3, .reverse = 1, .mode = 2}, record, kNoCars);

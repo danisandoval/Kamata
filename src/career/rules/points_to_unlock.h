@@ -3,7 +3,7 @@
 // argument is taken off the countdown: when fewer than 2 would be left the countdown becomes 1, the done flag is set and award 0x2F is raised; otherwise the
 // new count is stored and award 0x2E carries it. Does nothing once the done flag is set.
 #include <cstdint>
-// (The ledger calls this the chances rule; its link to the pause menu's chances-left line is [assumed]. The record's fields are named for what SAVE.md shows.)
+// (The ledger calls this the chances rule; its link to the pause menu's chances-left line is [assumed]. The countdown is the record's `team_number`, the number on the player's car: the same byte 0x083.)
 
 #include "career/record.h"
 

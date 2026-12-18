@@ -35,9 +35,10 @@ std::unique_ptr<RaceStage> PlayerStage::makeStage(PreparedRace race) const {
 // The load of the race `start` names on another thread: its data, session, frame builder and sound (its scene is staged for the GPU there too).
 void PlayerStage::launch(const RaceStart& start) {
   launched_ = true;
-  swap_.launch([options = options_, disc = disc_, start = withSounds(start), vibration = vibration_, pads = pads_, &clock = clock_]() -> core::Outcome<std::unique_ptr<PreparedRace>> {
+  launchedTeamName_ = teamName_;
+  swap_.launch([options = options_, disc = disc_, start = withSounds(start), vibration = vibration_, pads = pads_, teamName = teamName_, &clock = clock_]() -> core::Outcome<std::unique_ptr<PreparedRace>> {
     using Result = core::Outcome<std::unique_ptr<PreparedRace>>;
-    auto made = prepareRaceOf(start, vibration, options, disc, clock, pads ? &*pads : nullptr);
+    auto made = prepareRaceOf(start, vibration, options, disc, clock, pads ? &*pads : nullptr, teamName);
     if (!made.ok()) return Result::failure(made.error);
     return Result::success(std::make_unique<PreparedRace>(std::move(made.value)));
   });
@@ -46,7 +47,7 @@ void PlayerStage::launch(const RaceStart& start) {
 void PlayerStage::load(const RaceStart& start) {
   music_.set(start.config.trackChoice);   // the menus' card (or the default race) wrote the game's word, and the set-up copies it to the race's track: the word is that track
   if (current_ && !inPlaceRetired_ && current_->ticks() == 0 && !current_->closed() && sameRace(current_->source().start(), withSounds(start)) &&
-      samePads(current_->source().setups(), playerPadSetups(vibration_, pads_ ? &*pads_ : nullptr))) {   // the race in place is that race, with these controls and volumes (its start block holds them), and has not run: nothing to load
+      samePads(current_->source().setups(), playerPadSetups(vibration_, pads_ ? &*pads_ : nullptr)) && inPlaceTeamName_ == teamName_) {   // the race in place is that race, with these controls, volumes (its start block holds them) and team name, and has not run: nothing to load
     swap_.keepInPlace();
     return;
   }
@@ -80,6 +81,7 @@ core::Status PlayerStage::finish() {
   if (!fresh.ok()) return core::failed(fresh.error, fresh.kind);
   if (fresh.value == nullptr) return core::done();   // the race in place was the one chosen
   inPlaceRetired_ = false;   // the new race's scene is in place
+  inPlaceTeamName_ = launchedTeamName_;
   if (!current_) {   // the first race of the run
     current_ = makeStage(std::move(*fresh.value));
     written_ = false;

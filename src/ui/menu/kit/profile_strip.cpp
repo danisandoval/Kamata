@@ -64,7 +64,7 @@ void MenuKit::profileStrip() {
 
   const float cursor = kCursorX + nameHalfWidth(context_.tables, record.name_long.data(), length, context_.tables.profileScale);
   letters3d(*this, kLetters, runtimeText(context_.frame, name), kLettersMode, cursor, kCursorY, context_.tables.profileScale);
-  const std::uint32_t number = kit::ext::u1b::bufferText(context_.frame, kFormatNumber, {kit::ext::u1b::FormatArg::number(static_cast<std::uint8_t>(record.points_to_unlock))});
+  const std::uint32_t number = kit::ext::u1b::bufferText(context_.frame, kFormatNumber, {kit::ext::u1b::FormatArg::number(static_cast<std::uint8_t>(record.team_number))});
   text(kNumberText, kNumberFont, static_cast<int>(cursor) - kNumberBack, kNumberY, number, colour(kNumberColour, kColourEntry));
   const std::uint32_t lineSites[3] = {kLineA, kLineB, kLineC};
   for (int i = 0; i < 3; ++i) gradientLine(*this, lineSites[i], kLineX0[i], kLineY[i], kLineX1[i], kLineY[i], lineColour(record, i), 0, 0xFFFFFF);

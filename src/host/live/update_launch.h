@@ -1,6 +1,7 @@
 #pragma once
-// The launch's check for a newer release (ours, docs/status/update-check.md): started on a thread when the launch files are settled, so that it overlaps the disc's setup, and finished just before the run
-// starts: the answer is read, and the player is asked once per release whether to open the download page. It only ever looks at the version number; it downloads and installs nothing.
+// The launch's check for a newer release and the updater (ours, docs/status/update-check.md): started on a thread when the launch files are settled, so that it overlaps the disc's setup, and finished just before the
+// run starts: the answer is read, and the player is asked once per release whether to update. "Update now" downloads the release's package from GitHub, checks it, puts it in place of the running program and asks
+// the caller to start again; where that cannot be done safely (no digest in the answer, not kamata.exe, a folder that cannot be written, Wine) the question offers the download page, as before.
 #include <filesystem>
 #include <future>
 #include <string>
@@ -17,6 +18,11 @@ namespace kamata::host::live {
 // environment variable KAMATA_NO_UPDATE_CHECK is empty or not set.
 bool updateCheckWanted(const RaceOptions& options, const LaunchPolicy& policy, const PlayerSettings& settings);
 
+// Removes what an update left beside the running program (`kamata.exe.old`, `kamata.exe.new`), quietly: a file still locked stays for the next start. Called at every start. A `kamata.exe.old` there means
+// this is the first start after an update (only a swap that put the new program in place leaves one): with `tell`, a box then says which version is now installed (the Deck's playtest, 2026-12-13: the
+// restart alone did not show that anything had changed). The old program may still be ending (it starts this one and then quits), so its removal is tried for up to about two seconds.
+void clearUpdateLeftovers(bool tell);
+
 class UpdateCheck {
  public:
   UpdateCheck() = default;
@@ -27,14 +33,16 @@ class UpdateCheck {
   // Starts the request on a thread when the run wants it (`updateCheckWanted`); otherwise does nothing.
   void start(const RaceOptions& options, const LaunchPolicy& policy, const PlayerSettings& settings);
 
-  // Waits for the answer (never past about three seconds since `start`), and asks the question when there is a newer release the player was not asked about: Yes opens the download page, and either answer
-  // records the version as `update_notified` in `iniFile`. Any failure is one line in the log and nothing else. Does nothing when `start` started nothing.
-  void finish(const std::filesystem::path& iniFile, const std::string& alreadyNotified);
+  // Waits for the answer (never past about three seconds since `start`), and asks the question when there is a newer release the player was not asked about; either answer records the version as `update_notified`
+  // in `iniFile`. On "Update now" the release is downloaded and put in place, and the result is true: the program must end and start again (host/live/relaunch.h). A failed update is told in a box (with the
+  // download page offered) and the result is false: this version starts. Any other failure is one line in the log. Does nothing (false) when `start` started nothing.
+  bool finish(const std::filesystem::path& iniFile, const std::string& alreadyNotified);
 
  private:
   std::future<UpdateAnswer> answer_;
   std::thread thread_;
   std::chrono::steady_clock::time_point started_;
+  UpdateEndpoints endpoints_;
 };
 
 }  // namespace kamata::host::live

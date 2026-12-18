@@ -16,6 +16,7 @@
 #include "host/live/dll_search.h"
 #include "host/live/deterministic_run.h"
 #include "host/live/failure_report.h"
+#include "host/live/launch_dialogs.h"
 #include "host/live/problem_dialog.h"
 #include "host/live/relaunch.h"
 #include "host/live/live_run.h"
@@ -38,6 +39,7 @@ struct RunEnd {
   bool showDialogs = false;  // the run is played by hand: a failure the program can name (a lost device, the memory run out) is told in a dialog, with an offer to start again where that helps
   std::optional<kamata::host::live::FailureReport> failure = std::nullopt;   // what a run that ended in a failure left in its slot
   std::vector<std::string> arguments = {};   // the command line without the program's name and a dropped CHD: what a restart is given
+  bool updated = false;                      // an update was put in place of this program: it ends with 0, no window opened, and the new one is started with `arguments`
 };
 
 // --version and --help (alone as the first argument): the banner main() already printed is the answer to --version, --help adds the usage text. The run then ends with 0.
@@ -76,6 +78,7 @@ RunEnd run(int argc, char** argv, kamata::host::live::LaunchFiles& files) {
     std::fprintf(stderr, "kamata: %s\n", settled.error.c_str());
     return {kRaceExitError, policy.showDialogs};
   }
+  if (policy.playerFiles) live::clearUpdateLeftovers(policy.showDialogs);   // kamata.exe.old and .new of the last update; after one, a box names the version now installed (host/live/update_launch.h)
   live::UpdateCheck updateCheck;   // asks GitHub for the latest release on its own thread while the disc is set up; answered just before the run starts (host/live/update_launch.h)
   updateCheck.start(run, policy, files.settings);
   applyPlayerSettings(run, files.settings, line.value.given, live::vendorUpscalersBuilt());   // kamata.ini where the command line said nothing, in a run played by hand (host/apply_settings.h)
@@ -94,7 +97,10 @@ RunEnd run(int argc, char** argv, kamata::host::live::LaunchFiles& files) {
   end.showDialogs = policy.showDialogs;
   end.arguments.assign(args.begin(), args.end());
   live::FailureSlot slot;
-  updateCheck.finish(files.root.folder / kSettingsFileName, files.settings.updateNotified);   // the question, if a newer release is out, before the window opens
+  if (updateCheck.finish(files.root.folder / kSettingsFileName, files.settings.updateNotified)) {   // the question, if a newer release is out, before the window opens; Yes puts it in place of this program
+    end.updated = true;
+    return end;
+  }
   if (run.menus && run.shot) end.code = live::runMenusShot(run, slot);   // the game's menus alone on the deterministic run (K8 H0)
   else end.code = run.deterministic ? live::runDeterministic(run, slot) : live::runLive(run, slot);
   end.failure = std::move(slot.report);
@@ -114,7 +120,7 @@ int main(int argc, char** argv) {
   const std::string logPath = log.empty() ? logFilePath(files.root, files.settings.logFile) : log;   // a terminal's run has no log: the dump and the dialog name the log's place all the same
   if (!logFileNamedByLauncher()) reportCrashes(console, logPath, true, kamata::host::narrowPathOf(files.root.folder).value_or(std::string()));   // never a throw before the crash report is set up (user_data.cpp)
   RunEnd end = run(argc, argv, files);
-  bool restart = false;
+  bool restart = end.updated;   // the update's new program is started with the same command line
   if (end.code != 0) {   // a failure the program can name (the device lost, the memory out) is told in its own dialog; the log's tail is the box for the rest
     const FailureEnd told = concludeFailure(end.failure, end.showDialogs, logPath);
     end.playerTold = end.playerTold || told != FailureEnd::NotTold;
@@ -127,7 +133,8 @@ int main(int argc, char** argv) {
       std::fclose(stdout);
       std::fclose(stderr);
     }
-    relaunch(end.arguments);
+    // An update's new program that did not start: the player is told in a box (an update is only ever made in a run that shows dialogs; the log is closed by now, so the box is the notice).
+    if (!relaunch(end.arguments) && end.updated && end.showDialogs) showLaunchMessage("Kamata: updated", "The update is in place, but Kamata could not start again. Start Kamata again to play the new version.", true);
   }
   return end.code;
 }

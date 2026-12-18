@@ -96,7 +96,7 @@ void writeFlags(Writer& w, const RecordInitialiserSource& s, std::int32_t diffic
   for (std::size_t i = 0; i < 5; ++i) w.zero(0xB4 + 12 * i, 12);   // the history's first five entries
   w.zero(0x68, 27);   // the car states, then the ones every third byte
   for (std::size_t i = 0; i < 6; ++i) w.u8(0x77 - 3 * i, 1);
-  w.u8(0x83, v.points_to_unlock);
+  w.u8(0x83, v.team_number);
   w.u8(0x8B, v.new_car_notice);
   w.u8(0x84, 0);
   w.u8(0x86, 0);

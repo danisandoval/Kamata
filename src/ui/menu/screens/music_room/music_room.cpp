@@ -45,8 +45,11 @@ MenuResult stepMusicRoomScreen(MenuKit& kit, std::size_t row) {
   MusicRoom& room = pool.room;
   const MusicRoomTracks tracks = readTracks(*image, static_cast<std::int32_t>(kit.context().record.list_unlock_level));   // the record's count word (`0x1E2F47C`)
   stepPanelFade(room);      // 0x2A59E8's first call, drawn or not
-  KitRoomPainter painter(kit);
-  drawMusicRoom(room, painter);   // the rest of 0x2A59E8, from the words the fade left
+  // Ours (music_player_room.md 4): after the fade, hiding the panel leaves only the 4:3 noise tiles. Keep the animation clock running without drawing them.
+  if (room.panel != 0 || room.panelFade != 0) {
+    KitRoomPainter painter(kit);
+    drawMusicRoom(room, painter);
+  }
   stepAfterDrawing(room);   // the drawing's own steps (only while the overlay is shown)
   KitRoomSound sound(kit);
   const std::int32_t answer = stepMusicRoom(room, kit.pads().pad[0].pressed, tracks, sound);

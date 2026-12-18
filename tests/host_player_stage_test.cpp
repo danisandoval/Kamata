@@ -157,6 +157,20 @@ int main() {
     host::MusicWord word;
     host::PlayerStage retry(std::make_unique<host::RaceStage>(std::move(first.value), nullptr, false), word, options, disc, host::Vibration::Off, nullptr, nullptr, host::RaceRecordings{}, clock, retryGpu, false);
     CHECK(retry.stage().session().state().race.trackChoice == 0 && word.get() == 0);   // the race in place was started with the designed race's track, which is the word
+    // Issue #29: the career's team name is the signs' name, and a race in place prepared with another name is loaded again (named after none, then none after named), not kept.
+    const std::string defaultName = retry.stage().frames().hudArt().signTexts.rival;
+    const host::RaceStart sameStart = retry.stage().source().start();
+    for (const std::string& name : {std::string("KAMATA RT"), std::string()}) {
+      host::RaceStage* const before = &retry.stage();
+      retry.useTeamName(name);
+      retry.load(sameStart);
+      while (!retry.poll()) {}
+      CHECK(retry.finish().ok() && &retry.stage() != before && retry.stage().frames().hudArt().signTexts.rival == (name.empty() ? defaultName : name));
+    }
+    host::RaceStage* const kept = &retry.stage();
+    retry.load(sameStart);   // the same name again: kept
+    while (!retry.poll()) {}
+    CHECK(retry.finish().ok() && &retry.stage() == kept);
     run(retry.stage(), 20);
     word.set(7);
     CHECK(retry.reload().ok());

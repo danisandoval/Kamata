@@ -15,10 +15,10 @@ namespace kamata::load {
 struct PlayerMenu {
   std::int32_t carClass = 0;    // +0xC0
   std::int32_t variant = 0;     // +0xC4
-  std::int32_t bodyVariant = 0; // +0xD0: the entry's second word
-  std::int32_t partSet = 0;     // +0xD4: the entry's third word
+  std::int32_t bodyVariant = 0; // +0xD0: the entry's second word (the record's `emblem_index`: the paint's pattern)
+  std::int32_t partSet = 0;     // +0xD4: the entry's third word (the record's `emblem_variant`: the wheel type, the part-set bundle `0x22C598` reads)
   std::int32_t colour = 0;       // +0xD8: the entry's fifth word (rewritten for a class from 6 up)
-  std::int32_t number = 0;      // +0xDC: the entry's fourth word, for a model under 12
+  std::int32_t number = 0;      // +0xDC: the entry's fourth word, for a model under 12 (the record's `team_number` for the menus' player)
   std::int32_t manual = 0;      // +0xC8: the player's choice of gearbox (the car's body keeps it)
   // +0xF0: the four colours of the player's own paint (three words each, 16 bytes apart), used when `colour` is negative (docs/formats/CAR_PAINT.md 2). They come from
   // the front end and are neither on the disc nor in the loader's images.

@@ -1,6 +1,7 @@
 // The launch's update check with no network (docs/status/update-check.md): a release number read, a tag found in GitHub's answer, two numbers compared, and the decision whether to ask the player.
 #include <optional>
 #include <string>
+#include <vector>
 
 #include "check.h"
 #include "host/update_check.h"
@@ -88,6 +89,53 @@ void deciding() {
   CHECK(!updateToOffer(q));
 }
 
+// A release answer as GitHub gives it: two assets, one with a digest.
+std::string answer(const std::string& digest) {
+  return R"({"tag_name":"v1.4.0","author":{"name":"Kamata-1.4.0-win64.zip","digest":"sha256:)" + std::string(64, '0') + R"("},"assets":[{"name":"Kamata-1.4.0-source.zip","digest":"sha256:)" + std::string(64, 'b') +
+         R"("},{"name":"Kamata-1.4.0-win64.zip","size":42,"digest":)" + digest + R"(,"state":"uploaded"}]})";
+}
+
+void assets() {
+  const Version v{1, 4, 0};
+  CHECK(assetName(v) == "Kamata-1.4.0-win64.zip");
+  CHECK(assetPath(v) == "/danisandoval/Kamata/releases/download/v1.4.0/Kamata-1.4.0-win64.zip");
+  const std::vector<std::string> entries = packageEntries(v);
+  CHECK(entries.size() == 4 && entries[0] == "Kamata-1.4.0/kamata.exe" && entries[1] == "Kamata-1.4.0/README.txt" && entries[2] == "Kamata-1.4.0/LICENSE" && entries[3] == "Kamata-1.4.0/THIRD_PARTY_NOTICES.txt");
+  const std::string good(64, 'a');
+  const std::string name = assetName(v);
+  CHECK(extractAssetSha256(answer("\"sha256:" + good + "\""), name) == std::optional<std::string>(good));
+  CHECK(extractAssetSha256(answer("\"sha256:" + std::string(64, 'A') + "\""), name) == std::optional<std::string>(std::string(64, 'a')));   // upper case read as lower
+  CHECK(extractAssetSha256(answer("\"sha256:" + good + "\""), "Kamata-1.4.0-source.zip") == std::optional<std::string>(std::string(64, 'b')));   // the asset asked for, not the other
+  CHECK(!extractAssetSha256(answer("\"sha256:" + good + "\""), "Kamata-1.4.1-win64.zip"));   // no such asset (the author's object of that name is no asset)
+  CHECK(!extractAssetSha256(answer("null"), name));                                       // no digest
+  CHECK(!extractAssetSha256(answer("\"sha512:" + good + "\""), name));                    // another algorithm
+  CHECK(!extractAssetSha256(answer("\"sha256:" + good.substr(1) + "\""), name));          // too short
+  CHECK(!extractAssetSha256(answer("\"sha256:" + std::string(64, 'g') + "\""), name));    // not hex
+  CHECK(!extractAssetSha256(R"({"tag_name":"v1.4.0"})", name));                           // no assets
+  CHECK(!extractAssetSha256("not json", name) && !extractAssetSha256("", name) && !extractAssetSha256("[]", name));
+  CHECK(!extractAssetSha256(answer("\"sha256:" + good + "\"") + "x", name));              // trailing text
+}
+
+void inPlace() {
+  InPlaceFacts facts;
+  facts.hasDigest = true;
+  facts.exeFileName = "kamata.exe";
+  facts.folderWritable = true;
+  CHECK(updateInPlace(facts));
+  facts.exeFileName = "Kamata.EXE";
+  CHECK(updateInPlace(facts));   // any case
+  facts.exeFileName = "kamata-console.exe";
+  CHECK(!updateInPlace(facts));  // the console build gets the page only
+  facts.exeFileName = "kamata.exe";
+  facts.hasDigest = false;
+  CHECK(!updateInPlace(facts));
+  facts.hasDigest = true;
+  facts.folderWritable = false;
+  CHECK(!updateInPlace(facts));
+  facts.folderWritable = true;
+  CHECK(updateInPlace(facts));   // all three: in place (under Proton too)
+}
+
 }  // namespace
 
 int main() {
@@ -95,6 +143,8 @@ int main() {
   tags();
   comparing();
   deciding();
+  assets();
+  inPlace();
   std::printf(g_failures == 0 ? "host_update_check: ok\n" : "host_update_check: FAILED\n");
   return g_failures == 0 ? 0 : 1;
 }

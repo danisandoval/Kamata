@@ -9,6 +9,7 @@
 #include "host/default_race.h"
 #include "host/gamepad_mapping.h"
 #include "host/menu_pad_driver.h"
+#include "host/pad_press_latch.h"
 #include "host/rumble.h"
 #include "sim/pad_controls.h"
 #include "sim/pad_data.h"
@@ -261,9 +262,45 @@ void theSecondPadIsOnlyInTheTwoPlayerRace() {
   CHECK(idle[1].present && idle[1].buttons == 0 && !host::idlePadSamples()[1].present);
 }
 
+// Issue #30: a button pressed and let go between two samples is down in the next sample, once, as the game's gear up (R1) and Start; a held button is not doubled, the places are apart, an unplugged pad's
+// presses are forgotten, and a press older than the latch's limit (made while no tick sampled: a wait, the window in the background) is dropped (host/pad_press_latch.h).
+void aTapBetweenTwoSamplesIsNotLost() {
+  using host::PadButton;
+  constexpr std::uint64_t kTick = 16'666'667, t0 = 5'000'000'000;   // ns
+  host::PadPressLatch latch;
+  const host::GamepadReading released;   // what the pad says at the sample: the tap is over
+  CHECK(!latch.take(0, released, t0).rightShoulder);   // nothing pressed: nothing down
+  latch.press(0, PadButton::RightShoulder, t0 + 3'000'000);   // a 5 ms tap inside one tick
+  latch.press(0, PadButton::Start, t0 + 9'000'000);
+  const host::GamepadReading tapped = latch.take(0, released, t0 + kTick);
+  CHECK(tapped.rightShoulder && tapped.start && !tapped.leftShoulder && !tapped.south && !tapped.dpadLeft);
+  host::ControlState state;
+  host::applyFirstGamepad(tapped, host::PadLayout::Game, state);
+  CHECK(state.r1 && state.start);   // the gear up and Start reach the game's pad
+  const host::GamepadReading next = latch.take(0, released, t0 + 2 * kTick);   // the sample after: it is up (one tick, as a press of a tick)
+  CHECK(!next.rightShoulder && !next.start);
+  latch.press(0, PadButton::West, t0 + 3 * kTick);   // a tap during a 150 ms stall: the catch-up's first tick has it
+  CHECK(latch.take(0, released, t0 + 3 * kTick + 150'000'000).west);
+  latch.press(0, PadButton::North, t0);   // a tap made while no tick sampled, a second before
+  CHECK(!latch.take(0, released, t0 + 1'000'000'000).north);
+  host::GamepadReading held;
+  held.south = true;
+  latch.press(0, PadButton::South, t0);
+  latch.press(0, PadButton::South, t0 + 1'000'000);   // down, up, down again between two samples: one press
+  CHECK(latch.take(0, held, t0 + kTick).south && latch.take(0, held, t0 + 2 * kTick).south && !latch.take(0, released, t0 + 3 * kTick).south);   // held, it is down as it is; let go, it is up
+  latch.press(1, PadButton::DpadLeft, t0);   // the second place's press is the second place's
+  CHECK(!latch.take(0, released, t0 + kTick).dpadLeft && latch.take(1, released, t0 + kTick).dpadLeft);
+  latch.press(1, PadButton::East, t0);
+  latch.forget(1);   // unplugged
+  CHECK(!latch.take(1, released, t0 + kTick).east);
+  latch.press(2, PadButton::South, t0);   // no third place
+  CHECK(!latch.take(2, released, t0 + kTick).south && !latch.take(0, released, t0 + kTick).south && !latch.take(1, released, t0 + kTick).south);
+}
+
 }  // namespace
 
 int main() {
+  aTapBetweenTwoSamplesIsNotLost();
   theSecondPadIsOnlyInTheTwoPlayerRace();
   aKeyboardIsADigitalPad();
   aGamepadIsThePressureSensitiveAnalogPad();

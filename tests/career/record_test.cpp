@@ -19,7 +19,7 @@ RecordDefaults made_up_defaults() {
   RecordDefaults d;
   for (std::size_t i = 0; i < kDifficultyCount; ++i) {
     Record& r = d.templates[i];
-    r.points_to_unlock = 11;
+    r.team_number = 11;
     r.mode_unlocked[2] = 1;
     r.team_colours[1][2] = Rgb{1, 2, 3};
     r.time_attack[1].best_lap[0][0].value = 1000 + static_cast<std::uint32_t>(i);
@@ -39,7 +39,7 @@ void new_record() {
   CHECK(r.value.difficulty == 2);
   CHECK(r.value.time_attack[1].best_lap[0][0].value == 1002);  // the difficulty's template
   CHECK(r.value.gp_round_best[0].best_lap == 2002);
-  CHECK(r.value.points_to_unlock == 11 && r.value.mode_unlocked[2] == 1);
+  CHECK(r.value.team_number == 11 && r.value.mode_unlocked[2] == 1);
   CHECK((r.value.team_colours[1][2] == Rgb{1, 2, 3}));
 
   auto short_one = make_new_record(defaults, NewEntry{"X", "", 0});
@@ -65,17 +65,17 @@ void fresh_record_over_previous() {
   RecordDefaults d = made_up_defaults();
   Record previous;
   previous.option_word_a = 0x1234;
-  previous.points_to_unlock = 50;
+  previous.team_number = 50;
   previous.event_log_count = 3;
   previous.event_log[1].a = 9;
   const std::array<std::uint8_t, kSlotSize> template_bytes = encode_record(d.templates[1]);
   const std::array<std::uint8_t, kSlotSize> previous_bytes = encode_record(previous);
   for (std::size_t i = 0; i < kSlotSize; ++i) d.written[1][i] = template_bytes[i] != previous_bytes[i] && i < 0x2290 ? 1 : 0;   // everything the made-up template sets below the options
-  d.written[1][0x83] = 1;   // points_to_unlock
+  d.written[1][0x83] = 1;   // team_number
 
   const Record r = fresh_record(d, previous, 1);
   CHECK(r.difficulty == 1);
-  CHECK(r.points_to_unlock == 11);                  // written by the initialiser: the template's
+  CHECK(r.team_number == 11);                  // written by the initialiser: the template's
   CHECK(r.option_word_a == 0x1234);                 // not written: the previous record's
   CHECK(r.time_attack[1].best_lap[0][0].value == 1001);
   CHECK(r.event_log_count == 0 && r.event_log[1].a == 0);   // the award list is cleared
@@ -83,7 +83,7 @@ void fresh_record_over_previous() {
   // No mask known (all zero): the whole template, with the difficulty and an empty award list.
   RecordDefaults unknown = made_up_defaults();
   const Record whole = fresh_record(unknown, previous, 2);
-  CHECK(whole.option_word_a == 0 && whole.points_to_unlock == 11 && whole.difficulty == 2);
+  CHECK(whole.option_word_a == 0 && whole.team_number == 11 && whole.difficulty == 2);
   // A difficulty outside 0..2 is clamped.
   CHECK(fresh_record(unknown, previous, 7).difficulty == 2 && fresh_record(unknown, previous, -3).difficulty == 0);
 }

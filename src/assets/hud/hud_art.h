@@ -35,7 +35,7 @@ struct HudSignTexts {
   std::string section;    // the section sign's caption
   std::string warning, countdown;   // the time sign's two lines
   std::string raceInfo, raceInfoOther;   // the pre-banner line: the first-lap sign's ("RACE INFORMATION") and the other signs'
-  std::string rival;                // the lap and gain signs' name ("R.T.SOLVALOU": the rival's team)
+  std::string rival;                // the lap and gain signs' name: the executable's default team name ("R.T.SOLVALOU"); the host puts the career's in its place (`host::hudTeamName`, issue #29)
 };
 
 // The panel behind a sign: the row of the executable and its picture (a sheet of `HudArt::sheets`, -1 when not built).

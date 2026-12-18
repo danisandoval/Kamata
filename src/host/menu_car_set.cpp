@@ -1,5 +1,6 @@
 #include "host/menu_car_set.h"
 
+#include <algorithm>
 #include <string>
 #include <utility>
 
@@ -7,6 +8,9 @@
 #include "assets/menu_engine.h"
 #include "assets/render_assets.h"
 #include "assets/render_assets_build.h"
+#include "assets/texture/car_chain_bundle.h"
+#include "assets/texture/car_paint.h"
+#include "assets/texture/car_texture_file.h"
 #include "assets/turntable_path.h"
 #include "assets/vs_camera_rows.h"
 #include "core/atan.h"
@@ -191,10 +195,16 @@ core::Status MenuCarSet::addCars(assets::GameFiles& game, const assets::Executab
     const std::uint32_t row = plan_.rows[i];
     assets::RaceCarRequest request;
     request.model = reader.u16(release.menu.tables.carTable + row * kCarRowBytes);
-    request.bodyVariant = i < plan_.bodyVariants.size() ? plan_.bodyVariants[i] : 0;   // K8 U5: the factory's car takes the record's style
-    request.colour = -1;   // the player's own colours: the list's cars are painted in the team's (the record's colour slot)
+    // K8 U5, issue #29, D1464: every car takes the team's look for a model under 12 (`0x2694D0` and `0x274240` load a special car with style and wheel type 0, and paint no number on it: `0x22BC28` is
+    // called for a model under 12 only). A number under 0 is taken as 0 (a car under 12 must carry one: its file's number packets name no data), and a style or wheel type past 0 to 2 as 0: only a
+    // hand-edited save holds one, and the menus never fail for a save's byte (a race's load refuses it, `menu_race_start.cpp`).
+    const bool styled = request.model < assets::kFirstSpecialCarModel;
+    const auto below = [](std::int32_t v, std::int32_t count) { return v >= 0 && v < count ? v : 0; };
+    request.bodyVariant = styled ? below(plan_.style.bodyVariant, assets::kCarBodyVariants) : 0;
+    request.partSet = styled ? below(plan_.style.partSet, assets::kCarPartSets) : 0;
+    request.colour = -1;   // the player's own colours: the cars are painted in the team's (the record's colour slot)
     request.ownColours = plan_.colours;
-    request.number = 0;   // D1464: the loader's paint fails for a car with no number (an image transfer without its data); the list's cars show a number on their doors that the game's do not (the number's code `0x22BC28` is not called for them)
+    if (styled) request.number = static_cast<std::uint32_t>(std::max(plan_.style.number, 0));
     requests.push_back(request);
   }
   if (!reader.status().ok()) return core::failed("the car table: " + reader.status().error);

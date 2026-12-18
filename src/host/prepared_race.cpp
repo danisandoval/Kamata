@@ -102,8 +102,9 @@ core::Outcome<render::MaterialTable> materialTableOf(const std::string& disc, co
 
 // A source made ready: the load of the race its start names, the scene and frame builder over it, and the session set up. `withFlow` loads the screens' data with it.
 // `progress` is told the part done: the load to 0.96, the scene and the session the rest (the scene is 0.16 s of 4.3 on the owner's PC).
+// `teamName`: the career's team name the lap and gain signs show (issue #29: the game draws the record's `name_long` at 0x1E2D160); empty: the executable's default the HUD's art read.
 core::Outcome<PreparedRace> prepareFrom(RaceSource source, const RaceOptions& options, const std::string& disc, const core::Clock& clock, std::optional<FlowData>* screens, std::optional<FlowMusicParts>* music, RaceKind kind,
-                                        const LoadProgress& progress = {}) {
+                                        const LoadProgress& progress = {}, const std::string& teamName = {}) {
   using Result = core::Outcome<PreparedRace>;
   constexpr float kAfterLoad = 0.96f;
   PreparedRace race;
@@ -129,6 +130,7 @@ core::Outcome<PreparedRace> prepareFrom(RaceSource source, const RaceOptions& op
   settings.temporal = options.temporal;
   carryGraphicsChoices(options, settings);
   const core::Nanoseconds sceneBegin = clock.now();
+  loaded.value.hudArt.signTexts.rival = hudTeamName(loaded.value.hudArt, teamName);
   auto frames = FrameBuilder::make(loaded.value.assets, std::move(loaded.value.hudArt), settings, render::MipRule::Lifted);
   if (!frames.ok()) return Result::failure(frames.error);
   race.frames = std::move(frames.value);
@@ -225,9 +227,12 @@ sim::PadSetups playerPadSetups(Vibration vibration, const core::LivePadSetups* l
   return setups;
 }
 
-core::Outcome<PreparedRace> prepareRaceOf(const RaceStart& start, Vibration vibration, const RaceOptions& options, const std::string& disc, const core::Clock& clock, const core::LivePadSetups* live) {
+std::string hudTeamName(const assets::HudArt& art, const std::string& teamName) { return teamName.empty() ? art.signTexts.rival : teamName; }
+
+core::Outcome<PreparedRace> prepareRaceOf(const RaceStart& start, Vibration vibration, const RaceOptions& options, const std::string& disc, const core::Clock& clock, const core::LivePadSetups* live,
+                                          const std::string& teamName) {
   if (disc.empty()) return core::Outcome<PreparedRace>::failure("no disc: give --disc <CHD or folder> or set KAMATA_DISC_CHD or KAMATA_DISC_FOLDER");
-  return prepareFrom(RaceSource::designed(start, playerPadSetups(vibration, live)), options, disc, clock, nullptr, nullptr, RaceKind::Player);
+  return prepareFrom(RaceSource::designed(start, playerPadSetups(vibration, live)), options, disc, clock, nullptr, nullptr, RaceKind::Player, {}, teamName);
 }
 
 core::Outcome<PreparedRace> prepareDesignedRace(const RaceStart& start, const RaceOptions& options, const std::string& disc, const core::Clock& clock) {

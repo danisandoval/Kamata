@@ -1,6 +1,6 @@
 // The factory's car number editor: state 4 of the machine `0x28F580`, the game's `0x2C2AE8` (docs/behaviour/menus/factory.md section 4). A small machine over the step table `0x316B60` (fade in `0x2C25A0`, the
 // editor `0x2C25D8`, fade out `0x2C2948`) with its record at `0x1DAC350`, and the drawing `0x2C16B8`: the heading, the focus box over the "No." label, two digit wheels of 3D digits between moving lines, the
-// scan lines and the tiled backdrop. The number is the record's byte `0x1E2D1E3` (`points_to_unlock` in the record's layout), two wheels of ten. Sites are the return addresses of the original's calls (jal address plus
+// scan lines and the tiled backdrop. The number is the record's byte `0x1E2D1E3` (`team_number` in the record's layout), two wheels of ten. Sites are the return addresses of the original's calls (jal address plus
 // 8; checked against walk W5e).
 #include <bit>
 
@@ -85,7 +85,7 @@ void setUp(MenuKit& kit, NumberEditorWords& w, Animations& anims) {
   w.machineState = 0;
   w.handler = kHandlerFadeIn;
   w.focus = kFocusNone;
-  w.number = asWord(kit.record().points_to_unlock);
+  w.number = asWord(kit.record().team_number);
   kit.word(word::kSubMode) = 0;
   for (int i = 0; i < kNumberAnimations; ++i) {
     const int high = i < 3 ? 0x14 : 10;
@@ -112,7 +112,7 @@ int editorStep(MenuKit& kit, NumberEditorWords& w, Animations& anims) {
     }
     kit.word(word::kSubMode) = kSubAccepted;
     kit.sound(kAcceptCue, SoundFn::Cue, {2, 0xFFFF, 0});
-    kit.record().points_to_unlock = static_cast<std::int8_t>(w.number & 0xFF);
+    kit.record().team_number = static_cast<std::int8_t>(w.number & 0xFF);
     return 1;
   }
   if (pad.cancel != 0) {

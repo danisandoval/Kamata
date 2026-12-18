@@ -14,10 +14,11 @@
 
 namespace kamata::assets {
 
-// What the race asks of the car side: its model, body variant, the colour entry (negative: the player's own colours) with those colours, and the number.
+// What the race asks of the car side: its model, body variant, part set (the wheel type), the colour entry (negative: the player's own colours) with those colours, and the number.
 struct RaceCarRequest {
   std::int32_t model = 0;
   std::int32_t bodyVariant = 0;
+  std::int32_t partSet = 0;   // the wheels' hub faces: bundle `+7` plus it (`0x22C598`), 0 to 2
   std::int32_t colour = 0;
   CarColours ownColours{};  // used when `colour` is negative
   std::optional<std::uint32_t> number;

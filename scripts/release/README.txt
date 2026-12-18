@@ -21,13 +21,13 @@ Everything is kept in the folder of kamata.exe, so the folder can be moved or co
 - kamata.log and kamata.prev.log   what the program says; look here first if something is wrong
 - disc\        the unpacked game files
 If that folder cannot be written (for example under Program Files), these go to %APPDATA%\Kamata\Kamata instead.
-Nothing about you is sent anywhere. The program makes two kinds of network connection: at the start it asks GitHub for the number of the latest Kamata release (nothing beyond what any HTTPS request carries; it tells you if a newer one is out and downloads nothing), and the optional download below.
-To turn the start-up check off, set check_updates = false in kamata.ini (under [kamata]).
+Nothing about you is sent anywhere. The program makes three kinds of network connection: at the start it asks GitHub for the number of the latest Kamata release (nothing beyond what any HTTPS request carries); if a newer one is out it asks you once whether to update, and only on Yes it downloads that release's zip from GitHub (github.com/danisandoval/Kamata), checks it against the SHA-256 GitHub gives for it, puts kamata.exe, README.txt, LICENSE and THIRD_PARTY_NOTICES.txt in place of the old ones and starts again (your settings, career, replays, logs and unpacked disc are never touched); and the optional download below.
+To turn the start-up check off, set check_updates = false in kamata.ini (under [kamata]). Where the program cannot update itself (a folder that cannot be written, kamata-console.exe, Wine or Proton) it offers the download page instead.
 
 Optional: DLAA on NVIDIA cards
 Anti-aliasing with DLAA needs NVIDIA's DLSS files, which are not part of this download. If you choose DLAA in kamata.ini (anti_aliasing = dlaa), Kamata asks before downloading
 them (about 32 MB) from NVIDIA's Streamline releases on GitHub (github.com/NVIDIA-RTX/Streamline) into a folder beside kamata.exe. Say no and the game uses its own anti-aliasing.
-Nothing is downloaded otherwise.
+Nothing else is downloaded.
 
 Settings worth knowing (kamata.ini; every key has its own comment there)
 - [display] vrr = true   for a G-Sync or FreeSync display: pictures come as fast as the machine draws them, a little under the display's top rate.

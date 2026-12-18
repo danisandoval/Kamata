@@ -7,6 +7,7 @@
 
 #include <algorithm>
 #include <array>
+#include <cstdint>
 #include <memory>
 #include <mutex>
 #include <optional>
@@ -14,6 +15,7 @@
 #include <utility>
 
 #include "host/gamepad_mapping.h"
+#include "host/pad_press_latch.h"
 #include "host/rumble_sender.h"
 
 namespace kamata::host::live {
@@ -94,6 +96,8 @@ struct Window::Impl {
   std::vector<OverlayKey> overlayKeys;   // seen by `pump`, taken by `takeOverlayKeys`
   bool browserOwnsF1 = false;            // `--browse`: F1 is the screen browser's, not the settings menu's
   std::array<int, 2> stick{};            // the left stick's pushes past the threshold (x, y: -1, 0 or 1), to tell a push from a hold
+  PadPressLatch latch;                   // the gamepads' button presses `pump` saw since the last `controls` (issue #30: a tap between two samples counts)
+  static_assert(PadPressLatch::kPads == std::tuple_size_v<decltype(pads)>, "the latch has a place for each gamepad place");
 };
 
 namespace {
@@ -379,6 +383,25 @@ std::optional<OverlayKey> overlayKeyOfButton(const SDL_Event& event) {
   }
 }
 
+// The latch's name of a gamepad button (pad_press_latch.h), or none for a button no reading has.
+std::optional<PadButton> padButtonOf(Uint8 button) {
+  switch (button) {
+    case SDL_GAMEPAD_BUTTON_DPAD_LEFT: return PadButton::DpadLeft;
+    case SDL_GAMEPAD_BUTTON_DPAD_RIGHT: return PadButton::DpadRight;
+    case SDL_GAMEPAD_BUTTON_DPAD_UP: return PadButton::DpadUp;
+    case SDL_GAMEPAD_BUTTON_DPAD_DOWN: return PadButton::DpadDown;
+    case SDL_GAMEPAD_BUTTON_SOUTH: return PadButton::South;
+    case SDL_GAMEPAD_BUTTON_EAST: return PadButton::East;
+    case SDL_GAMEPAD_BUTTON_WEST: return PadButton::West;
+    case SDL_GAMEPAD_BUTTON_NORTH: return PadButton::North;
+    case SDL_GAMEPAD_BUTTON_START: return PadButton::Start;
+    case SDL_GAMEPAD_BUTTON_BACK: return PadButton::Back;
+    case SDL_GAMEPAD_BUTTON_LEFT_SHOULDER: return PadButton::LeftShoulder;
+    case SDL_GAMEPAD_BUTTON_RIGHT_SHOULDER: return PadButton::RightShoulder;
+    default: return std::nullopt;
+  }
+}
+
 // Whether a gamepad event (a button or an axis) comes from `first`, the first player's gamepad; any other event is not a gamepad's and is let through.
 bool firstPadEvent(const SDL_Event& event, SDL_Gamepad* first) {
   SDL_JoystickID from = 0;
@@ -417,6 +440,12 @@ bool Window::pump(bool escapeQuits) {
       if (const auto key = overlayKeyOfButton(event)) impl_->overlayKeys.push_back(*key);
       noteStick(event, impl_->stick, impl_->overlayKeys);
     }
+    if (event.type == SDL_EVENT_GAMEPAD_BUTTON_DOWN) {   // noted for the next sample if it comes from one of the two places' gamepads (a tap released before the sample is still a press: pad_press_latch.h)
+      const auto button = padButtonOf(event.gbutton.button);
+      for (std::size_t place = 0; button && place < impl_->pads.size(); ++place) {
+        if (impl_->pads[place] != nullptr && SDL_GetGamepadID(impl_->pads[place]) == event.gbutton.which) impl_->latch.press(place, *button, event.gbutton.timestamp);   // SDL_GetTicksNS's clock
+      }
+    }
     if (event.type == SDL_EVENT_QUIT || event.type == SDL_EVENT_WINDOW_CLOSE_REQUESTED) running = false;
     if (escapeQuits && event.type == SDL_EVENT_KEY_DOWN && event.key.key == SDLK_ESCAPE) running = false;
     // Alt+Enter or F11 switches between full screen and a window; the run follows the new size as it follows a resize (the swap chain and the recorders are made again).
@@ -432,7 +461,8 @@ bool Window::pump(bool escapeQuits) {
     if (event.type == SDL_EVENT_WINDOW_FOCUS_LOST || event.type == SDL_EVENT_WINDOW_FOCUS_GAINED) applyRumble();   // the focus is looked at in one place
     if (event.type == SDL_EVENT_GAMEPAD_ADDED) fillGamepadPlaces(event.gdevice.which);
     if (event.type == SDL_EVENT_GAMEPAD_REMOVED) {
-      for (SDL_Gamepad*& pad : impl_->pads) {
+      for (std::size_t place = 0; place < impl_->pads.size(); ++place) {
+        SDL_Gamepad*& pad = impl_->pads[place];
         if (pad == nullptr || SDL_GetGamepadID(pad) != event.gdevice.which) continue;
         if (&pad == &impl_->pads[0]) {   // the rumble is the first player's: the sender's thread lets go of the handle (waiting for a call in flight) before it is closed
           impl_->boundPad = nullptr;
@@ -440,6 +470,7 @@ bool Window::pump(bool escapeQuits) {
         }
         SDL_CloseGamepad(pad);
         pad = nullptr;
+        impl_->latch.forget(place);   // its presses are not the next gamepad's in the place
       }
       fillGamepadPlaces(0);   // another one still plugged in takes the place
     }
@@ -478,7 +509,7 @@ GamepadReading readingOf(SDL_Gamepad* pad) {
 
 void Window::setPadLayout(PadLayout layout) { impl_->padLayout = layout; }
 
-ControlState Window::controls() const {
+ControlState Window::controls() {
   ControlState state;
   const bool* keys = SDL_GetKeyboardState(nullptr);
   state.left = keys[SDL_SCANCODE_LEFT] || keys[SDL_SCANCODE_A];
@@ -504,6 +535,7 @@ ControlState Window::controls() const {
   state.browser = {keys[SDL_SCANCODE_F1], keys[SDL_SCANCODE_F2], keys[SDL_SCANCODE_F3], keys[SDL_SCANCODE_F4], keys[SDL_SCANCODE_F5]};   // the screen browser's keys (a developer's mode)
   // The second player of a two-player race: the keyboard's second half (I J K L, U and O the gears, P Start, N the look-back) and, when a second gamepad is plugged in, that gamepad (a key or a button either way).
   SecondPad& second = state.second;
+  const std::uint64_t now = SDL_GetTicksNS();   // the noted presses' clock (their events' timestamps): one older than the latch's limit is dropped
   second.left = keys[SDL_SCANCODE_J];
   second.right = keys[SDL_SCANCODE_L];
   second.up = keys[SDL_SCANCODE_I];
@@ -517,9 +549,9 @@ ControlState Window::controls() const {
   second.lookBack = keys[SDL_SCANCODE_N];
   if (SDL_Gamepad* pad = impl_->pads[1]) {
     second.connected = true;   // the menus see the pad at port 1 while it is plugged in
-    applySecondGamepad(readingOf(pad), impl_->padLayout, second);
+    applySecondGamepad(impl_->latch.take(1, readingOf(pad), now), impl_->padLayout, second);
   }
-  if (SDL_Gamepad* pad = impl_->pads[0]) applyFirstGamepad(readingOf(pad), impl_->padLayout, state);   // the player's layout (gamepad_mapping.h): by default the game's, L2 and R2 the look back
+  if (SDL_Gamepad* pad = impl_->pads[0]) applyFirstGamepad(impl_->latch.take(0, readingOf(pad), now), impl_->padLayout, state);   // the player's layout (gamepad_mapping.h): by default the game's, L2 and R2 the look back
   return state;
 }
 

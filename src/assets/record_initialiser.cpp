@@ -43,7 +43,7 @@ core::Outcome<RecordInitialiserSource> readRecordInitialiserSource(const Executa
   CodeConstants c(reader);   // a value constant that is not what its row says stops the read
   RecordInitialiserValues& v = s.values;
   v.list_unlock_level = c.read(row.listUnlockLevel);
-  v.points_to_unlock = c.read(row.pointsToUnlock);
+  v.team_number = c.read(row.pointsToUnlock);
   v.new_car_notice = c.read(row.newCarNotice);
   for (std::size_t i = 0; i < v.car_state.size(); ++i) v.car_state[i] = c.read(row.carState[i]);
   v.lap_rank_step = c.read(row.lapRankStep);

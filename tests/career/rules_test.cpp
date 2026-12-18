@@ -125,18 +125,18 @@ void history() {
   CHECK(history_time_word(2, 4, 11, 22) == 22);
 }
 
-void points_to_unlock() {
+void team_number() {
   Record r;
-  r.points_to_unlock = 10;
+  r.team_number = 10;
   const PointsAward left = take_points_to_unlock(r, 3);
   CHECK(left.raised && left.kind == kAwardPointsLeft && left.a == 7);   // the award the game's helper tail-calls
-  CHECK(r.points_to_unlock == 7 && r.points_unlock_done == 0 && r.event_log[1].type == kAwardPointsLeft && r.event_log[1].a == 7);
+  CHECK(r.team_number == 7 && r.points_unlock_done == 0 && r.event_log[1].type == kAwardPointsLeft && r.event_log[1].a == 7);
   const PointsAward spent = take_points_to_unlock(r, 6);  // 1 would be left: below 2
   CHECK(spent.raised && spent.kind == kAwardPointsSpent && spent.a == 0);
-  CHECK(r.points_to_unlock == 1 && r.points_unlock_done == 1);
+  CHECK(r.team_number == 1 && r.points_unlock_done == 1);
   CHECK(r.event_log_count == 1 && r.event_log[1].type == kAwardPointsSpent && r.event_log[1].a == 0);  // 0x2F takes over the entry of 0x2E
   CHECK(!take_points_to_unlock(r, 1).raised);  // done: nothing
-  CHECK(r.points_to_unlock == 1 && r.event_log_count == 1);
+  CHECK(r.team_number == 1 && r.event_log_count == 1);
 }
 
 void colour() {
@@ -233,7 +233,7 @@ int main() {
   awards();
   distance();
   history();
-  points_to_unlock();
+  team_number();
   colour();
   options();
   mode_gate();

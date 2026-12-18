@@ -15,6 +15,8 @@
 #include <string_view>
 #include <vector>
 
+#include "host/live/https_get.h"
+
 namespace kamata::host::dlss {
 
 // One file of the add-on: where it is in the release zip (its local header's offset and the whole entry's length, header + name + extra + deflate data) and what it must be once inflated.
@@ -47,11 +49,11 @@ bool installed(const std::filesystem::path& dir, const Release& release);
 // True when every file is there with its pinned size AND SHA-256 (read and hashed: about 0.1 s): the check at every start, so a file replaced since the install is not loaded. Streamline checks
 // its plugins' signatures when it loads them and the device checks the interposer's before loading it.
 bool verified(const std::filesystem::path& dir, const Release& release);
-// Whether `url` may be fetched or followed to: HTTPS, and a host of the release assets (github.com and the two hosts its release downloads redirect to), nothing else.
+// Whether `url` may be fetched or followed to: HTTPS, and a host of the release assets (github.com and the two hosts its release downloads redirect to: host/release_url.h), nothing else.
 bool trustedUrl(std::string_view url);
 
 // ---- pieces (exposed for the tests) ---------------------------------------
-std::string sha256Hex(std::span<const std::uint8_t> data);
+using live::sha256Hex;   // host/live/https_get.h: the SHA-256 as 64 lower-case hex digits (shared with the updater)
 // The inflated file from one fetched zip entry (local header + data), checked against the pin. Empty + `why` on error.
 std::vector<std::uint8_t> unpackEntry(std::span<const std::uint8_t> entry, const FilePin& pin, std::string& why);
 // Authenticode: a valid embedded signature whose signer's organisation is NVIDIA Corporation.

@@ -1,5 +1,10 @@
 #include "host/live/update_fetch.h"
 
+#include <cstdlib>
+#include <optional>
+
+#include "host/live/https_get.h"
+
 #ifdef _WIN32
 #ifndef NOMINMAX
 #define NOMINMAX
@@ -8,96 +13,112 @@
 #define WIN32_LEAN_AND_MEAN
 #endif
 #include <windows.h>
-#include <winhttp.h>
 #endif
 
 namespace kamata::host::live {
 
-#ifdef _WIN32
-
 namespace {
 
-// A WinHTTP handle closed when it goes out of scope (the same shape as the DLSS add-on's, which this file does not share: the two have nothing else in common).
-struct Handle {
-  HINTERNET h = nullptr;
-  Handle() = default;
-  explicit Handle(HINTERNET v) : h(v) {}
-  Handle(const Handle&) = delete;
-  Handle& operator=(const Handle&) = delete;
-  ~Handle() {
-    if (h) WinHttpCloseHandle(h);
-  }
-};
+constexpr const char* kGithubApi = "https://api.github.com/repos/danisandoval/Kamata/releases/latest";
+constexpr const char* kGithub = "https://github.com";
 
-std::wstring widen(const std::string& text) {
-  std::wstring out;
-  for (const char c : text) out.push_back(static_cast<unsigned char>(c));   // ASCII only: the version text
-  return out;
+// The environment variable KAMATA_UPDATE_BASE, empty when it is not set.
+std::string testBaseText() {
+#ifdef _WIN32
+  char buffer[512];
+  const DWORD length = GetEnvironmentVariableA("KAMATA_UPDATE_BASE", buffer, static_cast<DWORD>(sizeof buffer));
+  return length > 0 && length < sizeof buffer ? std::string(buffer, length) : std::string();
+#else
+  const char* base = std::getenv("KAMATA_UPDATE_BASE");
+  return base ? base : "";
+#endif
+}
+
+HttpTimeouts timeoutsOf(std::chrono::milliseconds step) {
+  const int ms = static_cast<int>(step.count());
+  return {ms, ms, ms, ms};
 }
 
 }  // namespace
 
-UpdateAnswer fetchLatestRelease(const std::string& userAgentVersion) {
+UpdateEndpoints updateEndpoints() {
+  UpdateEndpoints endpoints{*parseUrl(kGithubApi), *parseUrl(kGithub), {}};
+  if (const std::string base = testBaseText(); !base.empty()) {
+    if (const std::optional<Url> test = parseTestBase(base)) {
+      endpoints.api = *test;
+      endpoints.api.path = "/repos/danisandoval/Kamata/releases/latest";
+      endpoints.download = *test;
+      endpoints.testBase = *test;
+    }
+  }
+  return endpoints;
+}
+
+UpdateAnswer fetchLatestRelease(const UpdateEndpoints& endpoints, const std::string& userAgentVersion) {
   UpdateAnswer answer;
-  const auto start = std::chrono::steady_clock::now();
-  const auto fail = [&answer](std::string why) {
-    answer.ok = false;
+  HttpSession session("Kamata/" + userAgentVersion, timeoutsOf(kUpdateStepTimeout));
+  bool tooLong = false;
+  GetOptions options;
+  options.accept = "application/vnd.github+json";
+  options.onlyStatus = 200;
+  options.deadline = std::chrono::steady_clock::now() + kUpdateTotalTimeout;
+  const HttpReply reply = session.get(endpoints.api, options, [&](const std::uint8_t* bytes, std::size_t size) {
+    if (answer.body.size() + size > kUpdateBodyCap) return tooLong = true, false;
+    answer.body.append(reinterpret_cast<const char*>(bytes), size);
+    return true;
+  });
+  if (tooLong) {
     answer.body.clear();
-    answer.why = std::move(why) + " (" + std::to_string(GetLastError()) + ")";
-    return answer;
-  };
-  Handle session(WinHttpOpen((L"Kamata/" + widen(userAgentVersion)).c_str(), WINHTTP_ACCESS_TYPE_AUTOMATIC_PROXY, WINHTTP_NO_PROXY_NAME, WINHTTP_NO_PROXY_BYPASS, 0));   // the agent string is the User-Agent header
-  if (!session.h) return fail("WinHTTP did not start");
-  const int step = static_cast<int>(kUpdateStepTimeout.count());
-  WinHttpSetTimeouts(session.h, step, step, step, step);
-  DWORD protocols = WINHTTP_FLAG_SECURE_PROTOCOL_TLS1_2 | WINHTTP_FLAG_SECURE_PROTOCOL_TLS1_3;
-  if (!WinHttpSetOption(session.h, WINHTTP_OPTION_SECURE_PROTOCOLS, &protocols, sizeof protocols)) {
-    protocols = WINHTTP_FLAG_SECURE_PROTOCOL_TLS1_2;   // a Windows without TLS 1.3 in WinHTTP
-    WinHttpSetOption(session.h, WINHTTP_OPTION_SECURE_PROTOCOLS, &protocols, sizeof protocols);
-  }
-  Handle connection(WinHttpConnect(session.h, L"api.github.com", INTERNET_DEFAULT_HTTPS_PORT, 0));
-  if (!connection.h) return fail("could not connect to api.github.com");
-  Handle request(WinHttpOpenRequest(connection.h, L"GET", L"/repos/danisandoval/Kamata/releases/latest", nullptr, WINHTTP_NO_REFERER, WINHTTP_DEFAULT_ACCEPT_TYPES, WINHTTP_FLAG_SECURE));
-  if (!request.h) return fail("could not open the request");
-  DWORD disable = WINHTTP_DISABLE_REDIRECTS;
-  WinHttpSetOption(request.h, WINHTTP_OPTION_DISABLE_FEATURE, &disable, sizeof disable);
-  static const wchar_t kHeaders[] = L"Accept: application/vnd.github+json\r\n";
-  if (!WinHttpSendRequest(request.h, kHeaders, static_cast<DWORD>(-1L), WINHTTP_NO_REQUEST_DATA, 0, 0, 0) || !WinHttpReceiveResponse(request.h, nullptr)) return fail("no answer from api.github.com");
-  DWORD status = 0, size = sizeof status;
-  if (!WinHttpQueryHeaders(request.h, WINHTTP_QUERY_STATUS_CODE | WINHTTP_QUERY_FLAG_NUMBER, WINHTTP_HEADER_NAME_BY_INDEX, &status, &size, WINHTTP_NO_HEADER_INDEX)) return fail("no status from api.github.com");
-  if (status != 200) {
-    answer.why = "api.github.com answered HTTP " + std::to_string(status);
+    answer.why = "the answer is longer than " + std::to_string(kUpdateBodyCap) + " bytes";
     return answer;
   }
-  char buffer[8192];
-  for (;;) {
-    if (std::chrono::steady_clock::now() - start > kUpdateTotalTimeout) {   // no system error to name here
-      answer.body.clear();
-      answer.why = "the answer took too long";
-      return answer;
-    }
-    DWORD got = 0;
-    if (!WinHttpReadData(request.h, buffer, sizeof buffer, &got)) return fail("the answer stopped");
-    if (got == 0) break;
-    if (answer.body.size() + got > kUpdateBodyCap) {
-      answer.body.clear();
-      answer.why = "the answer is longer than " + std::to_string(kUpdateBodyCap) + " bytes";
-      return answer;
-    }
-    answer.body.append(buffer, got);
+  if (!reply.ok) {
+    answer.body.clear();
+    answer.why = reply.why;
+    return answer;
+  }
+  if (reply.status != 200) {
+    answer.why = endpoints.api.host + " answered HTTP " + std::to_string(reply.status) + (reply.location.empty() ? "" : " (a redirect: not followed)");
+    return answer;
   }
   answer.ok = true;
   return answer;
 }
 
-#else
-
-UpdateAnswer fetchLatestRelease(const std::string&) {
+UpdateAnswer fetchPackage(const UpdateEndpoints& endpoints, const Version& version, const std::string& userAgentVersion) {
   UpdateAnswer answer;
-  answer.why = "no update check on this system";
+  HttpSession session("Kamata/" + userAgentVersion, timeoutsOf(kPackageStepTimeout));
+  Url url = endpoints.download;
+  url.path = assetPath(version);
+  bool tooLong = false;
+  GetOptions options;
+  options.accept = "application/octet-stream";
+  options.onlyStatus = 200;
+  options.deadline = std::chrono::steady_clock::now() + kPackageTotalTimeout;
+  const HttpReply reply = session.getFollowing(
+      url, options,
+      [&](const std::uint8_t* bytes, std::size_t size) {
+        if (answer.body.size() + size > kPackageCap) return tooLong = true, false;
+        answer.body.append(reinterpret_cast<const char*>(bytes), size);
+        return true;
+      },
+      kMaxRedirects, [&](const Url& to) { return downloadAllowed(to, endpoints.testBase); });
+  if (tooLong) {
+    answer.body.clear();
+    answer.why = "the package is longer than " + std::to_string(kPackageCap) + " bytes";
+    return answer;
+  }
+  if (!reply.ok) {
+    answer.body.clear();
+    answer.why = reply.why;
+    return answer;
+  }
+  if (reply.status != 200) {
+    answer.why = reply.finalUrl.host + " answered HTTP " + std::to_string(reply.status);
+    return answer;
+  }
+  answer.ok = true;
   return answer;
 }
-
-#endif
 
 }  // namespace kamata::host::live

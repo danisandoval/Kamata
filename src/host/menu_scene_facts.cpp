@@ -116,6 +116,17 @@ view::CarFacts menuCarAt(float yaw, const core::Vec4& position, const MenuCarSha
 
 namespace {
 
+// The team's look of the tick's `CarPaint` (the record's number, style and wheel type, a VS player's own), the default when the tick has no paint.
+MenuCarStyle styleOf(const view::MenuCallFrame& frame) {
+  namespace word = view::car_paint_word;
+  MenuCarStyle style;
+  for (const view::MenuSceneRequest& paint : frame.scenes) {
+    if (paint.kind != view::kindOf(view::MenuSceneKind::CarPaint)) continue;
+    style = {static_cast<std::int32_t>(paint.words[word::kBodyVariant]), static_cast<std::int32_t>(paint.words[word::kPartSet]), static_cast<std::int32_t>(paint.words[word::kNumber])};
+  }
+  return style;
+}
+
 // The team's paint of the tick's `CarPaint` (each colour red | green << 8 | blue << 16), all zero without one.
 std::array<std::array<std::uint8_t, 3>, 4> paintOf(const view::MenuCallFrame& frame) {
   std::array<std::array<std::uint8_t, 3>, 4> colours{};
@@ -136,6 +147,7 @@ std::optional<MenuCarPlan> menuTurntablePlan(const view::MenuCallFrame& frame) {
     plan.rows = {request.words[set::kCarRow]};
     plan.colours = paintOf(frame);
     plan.turntable = MenuTurntablePlan{request.words[set::kModel], request.words[set::kEngine], request.words[set::kGarageDemo] != 0};
+    plan.style = styleOf(frame);
     return plan;
   }
   return std::nullopt;
@@ -143,19 +155,14 @@ std::optional<MenuCarPlan> menuTurntablePlan(const view::MenuCallFrame& frame) {
 
 namespace {
 
-// D2009: the VS car page's set (`VsCarSet`): its one car by row, the paint's column as the body variant for a painted car (the game forces column and row to 0 for a model above 11: `0x274240`), the tick's paint.
+// D2009: the VS car page's set (`VsCarSet`): its one car by row, the tick's paint and look (the page paints only a car with colours, a class car: its load's column and row are the style and the wheel type;
+// a car with none has no `CarPaint`, so the default look; the game forces column and row to 0 for a model above 11, `0x274240`, which `MenuCarSet` does for every car).
 std::optional<MenuCarPlan> vsCarPlan(const view::MenuCallFrame& frame) {
   for (const view::MenuSceneRequest& request : frame.scenes) {
     if (request.kind != view::kindOf(view::MenuSceneKind::VsCarSet)) continue;
-    namespace vs = view::vs_car_set_word;
-    // The page makes `VsCar` and `VsCarSet` in the same tick, so a set without its car is not seen; if it comes, the car is taken as one with no colours: the body variant 0 (stated here, not by a default).
-    bool painted = false;
-    for (const view::MenuSceneRequest& car : frame.scenes) {
-      if (car.kind == view::kindOf(view::MenuSceneKind::VsCar)) painted = car.words[view::vs_car_word::kPainted] != 0;
-    }
     MenuCarPlan plan;
-    plan.rows = {request.words[vs::kRow]};
-    plan.bodyVariants = {painted ? static_cast<std::int32_t>(request.words[vs::kPaintColumn]) : 0};
+    plan.rows = {request.words[view::vs_car_set_word::kRow]};
+    plan.style = styleOf(frame);
     plan.colours = paintOf(frame);
     plan.singleCar = true;   // the old paint's set stands in while a new one is built, as on the factory's page
     return plan;
@@ -167,12 +174,12 @@ std::optional<MenuCarPlan> vsCarPlan(const view::MenuCallFrame& frame) {
 
 std::optional<MenuCarPlan> menuCarPlan(const view::MenuCallFrame& frame) {
   if (std::optional<MenuCarPlan> vs = vsCarPlan(frame)) return vs;
-  for (const view::MenuSceneRequest& request : frame.scenes) {   // K8 U5: the factory's car page names one car, with its body variant (D1946)
+  for (const view::MenuSceneRequest& request : frame.scenes) {   // K8 U5: the factory's car page names one car (D1946)
     if (request.kind != view::kindOf(view::MenuSceneKind::FactoryCarSet)) continue;
     namespace factory = view::factory_car_set_word;
     MenuCarPlan plan;
     plan.rows = {request.words[factory::kRow]};
-    plan.bodyVariants = {static_cast<std::int32_t>(request.words[factory::kBodyVariant])};
+    plan.style = styleOf(frame);
     plan.colours = paintOf(frame);
     plan.singleCar = true;
     return plan;
@@ -184,6 +191,7 @@ std::optional<MenuCarPlan> menuCarPlan(const view::MenuCallFrame& frame) {
     const std::size_t count = request.words[set::kCount] < set::kMost ? request.words[set::kCount] : set::kMost;
     for (std::size_t i = 0; i < count; ++i) plan.rows.push_back(request.words[set::kFirstRow + i]);
     plan.colours = paintOf(frame);
+    plan.style = styleOf(frame);   // D1464: the list's six cars carry the team's number, style and wheel type (`0x2694D0`'s load of each)
     for (const view::MenuSceneRequest& engines : frame.scenes) {
       namespace engine_set = view::car_engine_set_word;
       if (engines.kind != view::kindOf(view::MenuSceneKind::CarEngineSet)) continue;
@@ -198,7 +206,7 @@ std::optional<MenuCarPlan> menuCarPlan(const view::MenuCallFrame& frame) {
 }
 
 bool menuSameCars(const MenuCarPlan& a, const MenuCarPlan& b) {
-  return a.rows == b.rows && a.courseGroup == b.courseGroup && a.colours == b.colours && a.turntable == b.turntable && a.bodyVariants == b.bodyVariants && a.singleCar == b.singleCar;
+  return a.rows == b.rows && a.courseGroup == b.courseGroup && a.colours == b.colours && a.turntable == b.turntable && a.style == b.style && a.singleCar == b.singleCar;
 }
 
 bool menuSameFactoryCar(const MenuCarPlan& a, const MenuCarPlan& b) { return a.singleCar && b.singleCar && a.rows == b.rows; }

@@ -78,8 +78,9 @@ class Window {
 
   // What the player does now, as the pad the game has (controller_sample.h): the arrow keys or WASD (the directions, accelerate on up and brake on down), Q and E (gears), V (view), C (look back),
   // Enter or Space (Start); the gamepads in the layout `setPadLayout` chose (gamepad_mapping.h has both: the game's, where either trigger looks back, and the analog one, where the triggers are the pedals
-  // and Circle looks back). With a gamepad plugged in the report is the analog pad's.
-  ControlState controls() const;
+  // and Circle looks back). With a gamepad plugged in the report is the analog pad's. A gamepad button pressed since the last call is down in this one even if it was let go before it (host/pad_press_latch.h,
+  // issue #30): the call takes those presses, so it is the tick's sample (and the settings menu's close, which masks them: host/control_swallow.h), never a look.
+  ControlState controls();
   // The gamepads' layout from now on (kamata.ini `pad_layout`, `--pad-layout`; the game's by default).
   void setPadLayout(PadLayout layout);
 

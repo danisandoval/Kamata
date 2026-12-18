@@ -99,7 +99,7 @@ int main() {
   const auto defaults = career::make_record_defaults(source.value);
   CHECK(defaults.ok());
   if (defaults.ok()) {
-    CHECK(defaults.value.templates[0].points_to_unlock == 99);
+    CHECK(defaults.value.templates[0].team_number == 99);
     CHECK(!(defaults.value.templates[0] == defaults.value.templates[1]));
     CHECK(!(defaults.value.templates[1] == defaults.value.templates[2]));
   }

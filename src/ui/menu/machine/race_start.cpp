@@ -13,7 +13,7 @@ MenuResult raceStart(MenuKit& kit, const RaceStartWords& words) {
   result.payload[race_start::kLaps] = words.laps;
   result.payload[race_start::kReverse] = words.reverse;
   result.payload[race_start::kCar] = static_cast<std::uint32_t>(static_cast<std::int32_t>(kit.record().selected_car));
-  result.payload[race_start::kPoints] = static_cast<std::uint32_t>(static_cast<std::int32_t>(kit.record().points_to_unlock));
+  result.payload[race_start::kNumber] = static_cast<std::uint32_t>(static_cast<std::int32_t>(kit.record().team_number));
   result.payload[race_start::kMode] = words.mode;
   result.payload[race_start::kVariant] = words.variant;
   return result;

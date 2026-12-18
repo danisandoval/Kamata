@@ -225,6 +225,8 @@ set_tests_properties(assets_menu_intro_disc PROPERTIES SKIP_RETURN_CODE 77 TIMEO
 kamata_add_test(assets_menu_engine_unit kamata_assets_menu_engine_tests SOURCES assets_menu_engine_test.cpp LIBS kamata_core kamata_assets)
 kamata_add_test(assets_menu_engine_disc kamata_assets_menu_engine_disc_tests SOURCES assets_menu_engine_disc_test.cpp LIBS kamata_core kamata_assets)
 set_tests_properties(assets_menu_engine_disc PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 300 LABELS disc)
+kamata_add_test(assets_car_wheel_type_disc kamata_assets_car_wheel_type_disc_tests SOURCES assets_car_wheel_type_disc_test.cpp LIBS kamata_core kamata_assets)   # issue #29: the wheel type's bundle
+set_tests_properties(assets_car_wheel_type_disc PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 300 LABELS disc)
 kamata_add_test(assets_turntable_path_unit kamata_assets_turntable_path_tests SOURCES assets_turntable_path_test.cpp LIBS kamata_core kamata_assets)
 kamata_add_test(assets_turntable_path_disc kamata_assets_turntable_path_disc_tests SOURCES assets_turntable_path_disc_test.cpp LIBS kamata_core kamata_assets)
 set_tests_properties(assets_turntable_path_disc PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 120 LABELS disc)
@@ -369,11 +371,13 @@ if(WIN32)
   # The DLSS add-on's install step with a fake fetcher (K9 AA2): no network, no NVIDIA file.
   kamata_add_test(host_dlss_addon_unit kamata_host_dlss_addon_tests SOURCES host_dlss_addon_test.cpp LIBS kamata_host_dlss_addon)
   # The update check's real request (KAMATA_UPDATE_NET_TEST=1, by hand): skipped (77) otherwise, so no run touches the network.
-  kamata_add_test(host_update_net kamata_host_update_net_tests SOURCES host_update_net_test.cpp LIBS kamata_host_update_fetch kamata_host_update_check)
+  kamata_add_test(host_update_net kamata_host_update_net_tests SOURCES host_update_net_test.cpp LIBS kamata_host_update_fetch kamata_host_update_check kamata_host_update_install)
   set_tests_properties(host_update_net PROPERTIES SKIP_RETURN_CODE 77)
 endif()
 # The launch's update check with no network: the release number read, the tag found in GitHub's answer, the comparison and the decision whether to ask.
 kamata_add_test(host_update_check_unit kamata_host_update_check_tests SOURCES host_update_check_test.cpp LIBS kamata_host_update_check)
+# The updater with no network: the URLs and the hosts a download may go to, the package's zip read from memory and the swap of the program's files in a temporary folder.
+kamata_add_test(host_update_install_unit kamata_host_update_install_tests SOURCES host_update_install_test.cpp LIBS kamata_host_update_install kamata_host_update_check kamata_host_release_url kamata_host_files)
 kamata_add_test(host_disc_setup_unit kamata_host_disc_setup_tests SOURCES host_disc_setup_test.cpp LIBS kamata_host_disc_setup)
 # The host's input layer with no disc: the controls as the game's pad sample (digital and analog), decoded by the game's own head over its own setup record, the motors a pad record asks for, and
 # the setup record's two directions (K5-B).

@@ -34,7 +34,7 @@ inline constexpr std::size_t kRound = 3;        // the record's round `0x1E2D14E
 inline constexpr std::size_t kLaps = 4;         // 0x1DBFD0C: the class's lap count, from the table at 0x305518
 inline constexpr std::size_t kReverse = 5;      // 0x1DBFCF0: 1 when the class is 3 (the course is run backwards)
 inline constexpr std::size_t kCar = 6;          // the record's selected car (`selected_car`), chosen by the car select
-inline constexpr std::size_t kPoints = 7;       // 0x1E2D1E3, the record's `points_to_unlock` (slot offset 0x83), which state 6 copies into 0x1DBFDBC for the race's set-up
+inline constexpr std::size_t kNumber = 7;       // 0x1E2D1E3, the record's `team_number` (slot offset 0x83), which state 6 copies into 0x1DBFDBC (the hub's +0xDC) for the race's set-up: the player's car number
 // K8 U6 (additive): what the other runners add. The Grand Prix leaves both at 0.
 inline constexpr std::size_t kMode = 8;      // 0x1DBFCE0: the mode (0 Grand Prix, 1 Duel, 2 Time Attack ... the runner's row)
 inline constexpr std::size_t kVariant = 9;   // the mode's variant: the record's mode half `0x1E2D14C` (Duel: 2 is the royal; Time Attack: the class)

@@ -1,6 +1,6 @@
 #pragma once
 // A bundle of a car's texture chains (docs/formats/CAR_PAINT.md, 5): the entries `+1` to `+3` of a model (one per body variant: twelve chains, the texels and palettes
-// of the model's levels of detail) and `+7` to `+9` (five chains, the wheels' hub faces). Word 0 is the count, words 1 to count the offsets of the chains from the
+// of the model's levels of detail) and `+7` to `+9` (five chains, the wheels' hub faces: one per wheel type, the record's `emblem_variant` the factory's Design screen picks). Word 0 is the count, words 1 to count the offsets of the chains from the
 // start of the entry; a chain is a DMA chain (a "cnt" tag, its data, a "ret" tag) whose data is a flat GIF stream.
 #include <cstddef>
 #include <cstdint>
@@ -12,7 +12,8 @@
 namespace kamata::assets {
 
 inline constexpr std::size_t kCarVariantBundleEntry = 1;  // `+1` plus the body variant
-inline constexpr std::size_t kCarPartSetBundleEntry = 7;  // `+7` plus the body variant
+inline constexpr std::size_t kCarPartSetBundleEntry = 7;  // `+7` plus the part set (the wheel type: `0x22C598`'s third argument; issue #29: until then the body variant chose it)
+inline constexpr std::int32_t kCarPartSets = 3;
 inline constexpr std::size_t kCarVariantChains = 12;
 inline constexpr std::size_t kCarPartSetChains = 5;
 

@@ -135,7 +135,7 @@ void drawStatusPage(MenuKit& kit) {
   colour = kit.colour(kLineAColourB, kColourShadow);
   kit.textShadow(kLineAText, 7, 0xD2, 0xA7, text, shadow, colour);
 
-  text = u1b::bufferText(kit.context().frame, kFormatPoints, {Arg::number(record.points_to_unlock)});
+  text = u1b::bufferText(kit.context().frame, kFormatPoints, {Arg::number(record.team_number)});
   shadow = kit.colour(kPointsColourA, kColourText);
   colour = kit.colour(kPointsColourB, kColourShadow);
   kit.textShadow(kPointsText, 7, 0xCF, 0xC6, text, shadow, colour);

@@ -330,6 +330,14 @@ int main() {
     const auto plan = host::menuTurntablePlan(turntable);
     CHECK(plan && plan->rows == std::vector<std::uint32_t>({4}) && plan->turntable && plan->turntable->model == 1 && plan->turntable->engine == 6 && plan->colours[1][0] == 4 && plan->engines.empty());
     CHECK(!host::menuTurntablePlan(listFrame()) && !host::menuCarPlan(turntable));
+    CHECK(plan && plan->style == host::MenuCarStyle{});   // a paint with no look words: the defaults
+    // Issue #29: the paint's look is the record's style, wheel type and number (`0x274240(model, -1, -1)` and `0x22BC28`), and a new wheel type is another set.
+    view::MenuCallFrame styled = turntable;
+    styled.scenes[1].words[view::car_paint_word::kBodyVariant] = 1;
+    styled.scenes[1].words[view::car_paint_word::kPartSet] = 2;
+    styled.scenes[1].words[view::car_paint_word::kNumber] = 42;
+    const auto styledPlan = host::menuTurntablePlan(styled);
+    CHECK(styledPlan && styledPlan->style == (host::MenuCarStyle{1, 2, 42}) && plan && !host::menuSameCars(*plan, *styledPlan));
 
     // K8 U5: the park policy. The status report's turntable (no demo word) parks nothing; the garage demo's (word 3 set) parks a list's set in place, not a turntable's and not nothing. While a set is parked, the
     // demo's turntable keeps it, the list it covers puts it back (when the set in place does not cover that list), and any other plan (another list, the status report's turntable, awards) drops it.
@@ -360,25 +368,37 @@ int main() {
     }
   }
 
-  // K8 U5: the factory's car page. `FactoryCarSet` names one car (its row) with the record's style as its body variant and the tick's paint, and wins over a list's set in the same frame (made before it here,
+  // K8 U5: the factory's car page. `FactoryCarSet` names one car (its row) with the tick's paint and look (the record's style, wheel type and number), and wins over a list's set in the same frame (made before it here,
   // so the kind decides, not the order); a new paint of the same car is the same factory car (its old set stands in), another row is not. Its `FactoryCar` request poses the set's car at (0, -10, -2000) turned
   // by the page's spin, lit by the menus' scene set-up's set.
   {
     view::MenuCallFrame factory = listFrame();   // the list's `CarListSet` first
-    factory.scenes.push_back(request(K::FactoryCarSet, {9, 2}));
+    factory.scenes.push_back(request(K::FactoryCarSet, {9}));
+    factory.scenes[1].words[view::car_paint_word::kNumber] = 37;   // the `CarPaint`'s look: the team's number, style and wheel type
+    factory.scenes[1].words[view::car_paint_word::kBodyVariant] = 2;
+    factory.scenes[1].words[view::car_paint_word::kPartSet] = 1;
     const auto plan = host::menuCarPlan(factory);
-    CHECK(plan && plan->rows == std::vector<std::uint32_t>({9}) && plan->bodyVariants == std::vector<std::int32_t>({2}) && plan->singleCar && plan->colours[0][0] == 1 && plan->colours[3][1] == 0x0B);
+    CHECK(plan && plan->rows == std::vector<std::uint32_t>({9}) && plan->style == (host::MenuCarStyle{2, 1, 37}) && plan->singleCar && plan->colours[0][0] == 1 && plan->colours[3][1] == 0x0B);
     if (plan) {
       view::MenuCallFrame repainted = factory;
       repainted.scenes[1].words[0] = 0x101010;   // the `CarPaint`'s first swatch changed
       const auto other = host::menuCarPlan(repainted);
       CHECK(other && !host::menuSameCars(*plan, *other) && host::menuSameFactoryCar(*plan, *other));
+      view::MenuCallFrame rewheeled = factory;
+      rewheeled.scenes[1].words[view::car_paint_word::kPartSet] = 0;   // issue #29: another wheel type is a new paint of the same car
+      const auto wheels = host::menuCarPlan(rewheeled);
+      CHECK(wheels && wheels->style.partSet == 0 && !host::menuSameCars(*plan, *wheels) && host::menuSameFactoryCar(*plan, *wheels));
       view::MenuCallFrame anotherCar = factory;
       anotherCar.scenes.back().words[0] = 10;
       const auto moved = host::menuCarPlan(anotherCar);
       CHECK(moved && !host::menuSameFactoryCar(*plan, *moved));
       const auto list = host::menuCarPlan(listFrame());
       CHECK(list && !list->singleCar && !host::menuSameFactoryCar(*list, *list));   // a list's plan is never the factory's car
+      view::MenuCallFrame lookedList = listFrame();   // D1464: the list's cars take the team's look too (`0x2694D0` loads each with the record's style, wheel type and number)
+      lookedList.scenes[1].words[view::car_paint_word::kNumber] = 99;
+      lookedList.scenes[1].words[view::car_paint_word::kPartSet] = 2;
+      const auto looked = host::menuCarPlan(lookedList);
+      CHECK(looked && !looked->singleCar && looked->style == (host::MenuCarStyle{0, 2, 99}) && list && !host::menuSameCars(*list, *looked));
     }
 
     view::MenuCallFrame page;
@@ -396,22 +416,22 @@ int main() {
     CHECK(std::memcmp(&expected, &pageFacts->cars[0].pose, sizeof expected) == 0);
   }
 
-  // D2009: the VS car page. `VsCarSet` names one car with the paint's column as the body variant (only for a painted car) and the tick's paint; `VsCar` poses it at the origin under the executable's camera row
+  // D2009: the VS car page. `VsCarSet` names one car with the tick's paint and look (a car with colours: its load's column, row and the player's number; a car with none has no paint); `VsCar` poses it at the origin under the executable's camera row
   // (angles at +0, eye at +0x10), lit by the list's set.
   {
     view::MenuCallFrame vs = listFrame();
-    vs.scenes.push_back(request(K::VsCarSet, {4, 3, 1}));
+    vs.scenes.push_back(request(K::VsCarSet, {4, 2, 1}));
     vs.scenes.push_back(request(K::VsCar, {4, bitsOf(0.7f), 1}));
+    vs.scenes[1].words[view::car_paint_word::kNumber] = 12;
+    vs.scenes[1].words[view::car_paint_word::kBodyVariant] = 2;
+    vs.scenes[1].words[view::car_paint_word::kPartSet] = 1;
     const auto plan = host::menuCarPlan(vs);
-    CHECK(plan && plan->rows == std::vector<std::uint32_t>({4}) && plan->bodyVariants == std::vector<std::int32_t>({3}) && plan->singleCar && plan->colours[0][0] == 1);
-    vs.scenes.back().words[view::vs_car_word::kPainted] = 0;   // a car with no colours: the game forces the column to 0
-    const auto unpainted = host::menuCarPlan(vs);
-    CHECK(unpainted && unpainted->bodyVariants == std::vector<std::int32_t>({0}));
-    vs.scenes.back().words[view::vs_car_word::kPainted] = 1;
-    view::MenuCallFrame setOnly = listFrame();   // a set without its car: taken as unpainted, column 0
-    setOnly.scenes.push_back(request(K::VsCarSet, {4, 3, 1}));
-    const auto noCar = host::menuCarPlan(setOnly);
-    CHECK(noCar && noCar->rows == std::vector<std::uint32_t>({4}) && noCar->bodyVariants == std::vector<std::int32_t>({0}) && noCar->singleCar);
+    CHECK(plan && plan->rows == std::vector<std::uint32_t>({4}) && plan->style == (host::MenuCarStyle{2, 1, 12}) && plan->singleCar && plan->colours[0][0] == 1);
+    view::MenuCallFrame unpaintedFrame = vs;   // a car with no colours: the page makes no paint, so the default look
+    unpaintedFrame.scenes.erase(unpaintedFrame.scenes.begin() + 1);
+    unpaintedFrame.scenes.back().words[view::vs_car_word::kPainted] = 0;
+    const auto unpainted = host::menuCarPlan(unpaintedFrame);
+    CHECK(unpainted && unpainted->rows == std::vector<std::uint32_t>({4}) && unpainted->style == host::MenuCarStyle{} && unpainted->singleCar);
     host::MenuCarShape one[1];
     one[0].model = 5;
     one[0].centreOffset = {0.1f, -0.3f, 1.3f, 1.0f};

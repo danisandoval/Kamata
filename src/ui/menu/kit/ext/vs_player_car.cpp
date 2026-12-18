@@ -34,8 +34,8 @@ void setUp(MenuKit& kit, Pool& pool, std::uint32_t player) {
   playerWord(pool, player_word::kPaintColumn) = static_cast<std::uint32_t>(static_cast<std::int32_t>(areaByte(pool, player, player_byte::kEmblem)));
   playerWord(pool, player_word::kColourGroup) = static_cast<std::uint32_t>(static_cast<std::int32_t>(areaByte(pool, player, player_byte::kColourGroup)));
   career::Record& record = kit.record();
-  playerWord(pool, player_word::kSavedPoints) = static_cast<std::uint32_t>(static_cast<std::int32_t>(record.points_to_unlock));
-  record.points_to_unlock = static_cast<std::int8_t>(areaByte(pool, player, player_byte::kNumber));
+  playerWord(pool, player_word::kSavedPoints) = static_cast<std::uint32_t>(static_cast<std::int32_t>(record.team_number));
+  record.team_number = static_cast<std::int8_t>(areaByte(pool, player, player_byte::kNumber));
   // 0x266650, 0x22CB28 and 0x22C298: the library's car slots and light set reset (not logged).
   playerWord(pool, player_word::kModelLoad) = kWaitCard;
   kit.layoutBlock(kLayout, kit.state().outside[outside_word::kLayoutCarSelect]);
@@ -106,7 +106,7 @@ Handler leave(MenuKit& kit, Pool& pool, std::uint32_t player, bool decided) {
     setAreaByte(pool, player, player_byte::kColourGroup, signedWord(pool, player_word::kColourGroup));
   }
   markHeap(pool);   // 0x2B486C (decided): the heap mark back to 0x1E49824's; 0x2B48C8 (cancelled): to 0x1E49820's
-  kit.record().points_to_unlock = static_cast<std::int8_t>(signedWord(pool, player_word::kSavedPoints));
+  kit.record().team_number = static_cast<std::int8_t>(signedWord(pool, player_word::kSavedPoints));
   return decided ? nextState(pool, player, vs_state::kEngine1, vs_state::kEngine2) : nextState(pool, player, vs_state::kProfile1, vs_state::kProfile2);
 }
 

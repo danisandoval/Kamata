@@ -113,7 +113,7 @@ constexpr void walk_slot(Io& io, Record& r) {
   field_at(io,0x05E, r.reserved.after_challenge_open);
   field_at(io,0x060, r.rival_course);
   field_at(io,0x068, r.car_state);
-  field_at(io,0x083, r.points_to_unlock);
+  field_at(io,0x083, r.team_number);
   field_at(io,0x084, r.points_unlock_done);
   field_at(io,0x085, r.car_select_choice);
   field_at(io,0x086, r.emblem_unlock_level);

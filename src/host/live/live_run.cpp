@@ -327,7 +327,8 @@ class WindowHost final : public LoopHost, public RumbleSink, public LiveSettings
       }
     }
     for (const OverlayKey key : keys) overlay_->press(key);
-    if (overlay_->takeClosed()) swallow_.arm(window_.controls());   // the mask is taken now, with the buttons as they are at the close, not at the next tick's sample
+    if (overlay_->takeClosed()) swallow_.arm(window_.controls());   // the mask is taken now, with the buttons as they are at the close, not at the next tick's sample; the presses the menu's buttons left
+                                                                     // in the window's latch (no tick runs while it is open) are taken with it and masked, so none reaches the game
   }
 
   Window& window_;

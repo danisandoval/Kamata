@@ -40,7 +40,7 @@ enum class MenuSceneKind : std::uint16_t {
   CarPlatform = 0x0702,       // [0] the car's place in the list, [1] z (float), [2] size (float), [3] the selected place
   CarListCar = 0x0703,        // [0] place, [1] z (float), [2] 0 selected else -1, [3] 0 the car / 1 its reflection, [4] the height's base (float), [5] the angle about y (float), [6] the car's row of the car table (K8 R1, D1460)
   CarListSet = 0x0704,        // the list's cars, once a tick from the screen's car loads to the end of the list (K8 R1, D1460; from the loads since playtest 2.3): [0] the number of cars (up to kMostListSet), [1] the course group whose pack paints them, [2..7] their rows of the car table, by place
-  CarPaint = 0x0707,          // the list cars' paint (K8 R1): [0..3] the four colours of the player's team, each red | green << 8 | blue << 16
+  CarPaint = 0x0707,          // the list cars' paint (K8 R1): [0..3] the four colours of the player's team, each red | green << 8 | blue << 16; [4] the team's car number (a signed word), [5] its body variant, [6] its part set (the team's look: issue #29): see `car_paint_word`
   CarChoiceCar = 0x0705,      // [0] place, [1] the list's selected place, [2] class, [3] engine row, [4] mode (2 colour, 3 gearbox), [5] z (float)
   CarEngineCar = 0x0706,      // [0] model, [1] class, [2] the view's counter, [3] gearbox choice, [4] the height's base (float), [5] the angle about y (float): see `car_engine_page_word`
   CarEngineSet = 0x0708,      // the engines the screen's loads read (`0x2694D0` case 4, the files 0x21E + n), named with `CarListSet` from the loads on (playtest 2.4): see `car_engine_set_word`
@@ -167,9 +167,14 @@ inline constexpr std::size_t kX = 0, kZ = 1, kSize = 2, kSlot = 3;
 namespace factory_car_word {
 inline constexpr std::size_t kRow = 0, kYaw = 1;
 }  // namespace factory_car_word
-// The factory's car set (`FactoryCarSet`): [0] the car table's row, [1] the body variant (the record's style: the pattern the paint takes). The paint is the tick's `CarPaint` (the record's colour set).
+// The cars' paint (`CarPaint`), the team's look every car of a menu scene takes (issue #29, D1464: the game's loads take the record's for every car they build, `0x2694D0` the list's six, `0x274240` a page's
+// one): [0..3] the four colours, [4] the car number (a signed word), [5] the body variant (the paint's pattern), [6] the part set (the wheel type).
+namespace car_paint_word {
+inline constexpr std::size_t kNumber = 4, kBodyVariant = 5, kPartSet = 6;
+}  // namespace car_paint_word
+// The factory's car set (`FactoryCarSet`): [0] the car table's row. The paint is the tick's `CarPaint` (the record's colour set, number, style and wheel type).
 namespace factory_car_set_word {
-inline constexpr std::size_t kRow = 0, kBodyVariant = 1;
+inline constexpr std::size_t kRow = 0;
 }  // namespace factory_car_set_word
 // The VS car page's car (`VsCar`): [0] the car table's row, which also names the camera row `0x220E10` takes (the host's `assets::vsCameraRowOfCar`), [1] the angle about y (float), [2] 1 when the car is
 // painted (`0x22BE78`: the rows below 0x12). The car stands at the origin with no turn about x or z.

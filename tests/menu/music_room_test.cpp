@@ -8,6 +8,7 @@
 
 #include "ui/menu/kit/ext/exe_tables.h"
 #include "ui/menu/kit/menu_state.h"
+#include "ui/menu/machine/menu_machine.h"
 #include "ui/menu/machine/menu_screen.h"
 #include "ui/menu/screens/music_room/music_room.h"
 #include "ui/menu/screens/music_room/music_room_machine.h"
@@ -183,6 +184,45 @@ void circleLeaves() {
   CHECK(sound.called("musicStop") && sound.called("streamWait") && sound.called("releaseBanks4"));
 }
 
+void hiddenPanelDropsBackdrop() {
+  struct Silent final : MenuServices {
+    std::int32_t sound(Site, SoundFn, std::span<const std::int32_t>) override { return 0; }
+    std::uint32_t random(Site) override { return 0; }
+  } services;
+  kit::ext::exe::ExeTables exe{};
+  exe.image = &kInitialWords;
+  KitTables tables{};
+  tables.exe = &exe;
+  CallRecorder recorder;
+  kamata::career::Record record{};
+  kamata::view::MenuCallFrame frame;
+  MenuContext context{frame, services, tables, recorder, record};
+  MenuState state{};
+  MenuPads pads{};
+  MenuKit kit(state, pads, context);
+  const auto row = static_cast<std::size_t>(findScreenByName("music_room"));
+  MusicRoomPool pool{};
+  pool.made = 1;
+  pool.room.top = 10;   // already running, the first tick would restore the panel
+  pool.room.shown = 1;
+  pool.room.panel = 0;
+  pool.room.panelFade = 2;
+  pool.room.panelStep = -1;
+  writePool(state, row, pool);
+  stepMusicRoomScreen(kit, row);
+  CHECK(!frame.calls.empty());   // the last visible tick of the fade
+  frame.clear();
+  recorder.reset();
+  stepMusicRoomScreen(kit, row);
+  CHECK(frame.calls.empty());
+  CHECK(readPool<MusicRoomPool>(state, row).room.grid == 2);
+  pads.pad[0].pressed = 0x1000;
+  stepMusicRoomScreen(kit, row);   // Up takes effect after drawing
+  pads.pad[0].pressed = 0;
+  stepMusicRoomScreen(kit, row);
+  CHECK(!frame.calls.empty());
+}
+
 void screenPoolPersists() {
   MenuState state{};
   const int found = findScreenByName("music_room");
@@ -209,6 +249,7 @@ int main() {
   padToggles();
   repeatRestartsTheTrack();
   circleLeaves();
+  hiddenPanelDropsBackdrop();
   screenPoolPersists();
   if (failures != 0) return 1;
   std::printf("menu_music_room_unit: all checks passed\n");

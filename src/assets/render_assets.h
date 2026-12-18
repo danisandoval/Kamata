@@ -71,6 +71,7 @@ struct RenderCarState {
 struct RenderCar {
   std::int32_t model = 0;
   std::int32_t bodyVariant = 0;
+  std::int32_t partSet = 0;
   std::array<std::vector<RenderCarState>, geometry::kCarLodLevels> levels;
 };
 

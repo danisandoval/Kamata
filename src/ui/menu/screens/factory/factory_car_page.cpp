@@ -450,7 +450,7 @@ std::optional<std::uint32_t> cursorRow(MenuKit& kit, int cursor) {
 void nameCarSet(MenuKit& kit) {
   const std::optional<std::uint32_t> row = cursorRow(kit, asInt(kit.word(kCarCursor)));
   if (!row) return;
-  kit::ext::runner::sceneWords(kit, view::kindOf(view::MenuSceneKind::FactoryCarSet), kit::ext::runner::kSiteAddition, {*row, asWord(kit.record().emblem_index)});
+  kit::ext::runner::sceneWords(kit, view::kindOf(view::MenuSceneKind::FactoryCarSet), kit::ext::runner::kSiteAddition, {*row});   // its style and wheel type are the record's, in the team's paint (the game's `0x274240(model, slot % 3, slot / 3)`)
   kit::ext::runner::teamPaint(kit, kit::ext::runner::kSiteAddition);
 }
 

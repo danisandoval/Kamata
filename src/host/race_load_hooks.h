@@ -26,6 +26,7 @@ class RaceLoadHooks final : public PlayerRaces {
   void ended(flow::ScreenExit exit) override { races_.ended(exit); }
   void usePadSetups(const core::LivePadSetups& setups) override { races_.usePadSetups(setups); }
   void useSoundSteps(const core::LiveSoundSteps& steps) override { races_.useSoundSteps(steps); }
+  void useTeamName(const std::string& name) override { races_.useTeamName(name); }
   void load(const RaceStart& start) override;
   core::Status reload() override;
   bool poll() override;

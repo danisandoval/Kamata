@@ -24,6 +24,13 @@ struct MenuTurntablePlan {
   friend bool operator==(const MenuTurntablePlan&, const MenuTurntablePlan&) = default;
 };
 
+// The team's look every car of a menu scene takes, as the game's loads take it (the list's six by `0x2694D0`, a page's one by `0x274240`: `0x22C730(model, bodyVariant, partSet)`, then `0x22BC28` the
+// number): the paint's pattern, the wheel type and the number (issue #29, D1464), from the tick's `CarPaint`.
+struct MenuCarStyle {
+  std::int32_t bodyVariant = 0, partSet = 0, number = 0;
+  friend bool operator==(const MenuCarStyle&, const MenuCarStyle&) = default;
+};
+
 // The cars a list asks for, by place in the list: the rows of the game's car table (`0x304A48`, 12 bytes a car) and the course group whose pack's colour table paints them.
 struct MenuCarPlan {
   std::vector<std::uint32_t> rows;
@@ -32,7 +39,7 @@ struct MenuCarPlan {
   std::vector<std::uint32_t> engines;   // the engines the set also holds (K8 R1 part 4): their numbers, ascending, each once; a list's own plan has those of its `CarEngineSet` (the screen's loads, playtest 2.4)
   std::vector<std::uint32_t> awards;    // playtest 4: the awards (trophies and medals) the set also holds, by model number (R5.ALL `menuAwardFirst + 2 n`), ascending, each once
   std::optional<MenuTurntablePlan> turntable;   // playtest 4: the status report's car (`rows` holds its row) and engine, and their paths
-  std::vector<std::int32_t> bodyVariants;       // K8 U5: each row's body variant (the pattern the paint takes); none: 0 for every row
+  MenuCarStyle style;                           // K8 U5, issue #29, D1464: the cars' pattern, wheel type and number (the team's)
   bool singleCar = false;                       // K8 U5: a page of one car, the factory's (`FactoryCarSet`) or D2009's VS car page (`VsCarSet`): its car keeps drawing while a new paint of it is built (D1946)
   friend bool operator==(const MenuCarPlan&, const MenuCarPlan&) = default;
 };

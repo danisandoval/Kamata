@@ -117,7 +117,7 @@ core::Status applyChosenCar(RaceStart& start, const career::Record& record, cons
   player.manual = record.car_select_choice;
   if (player.carClass < kFirstSpecialClass) {
     player.bodyVariant = static_cast<std::uint8_t>(record.emblem_index);
-    player.partSet = record.emblem_variant;
+    player.partSet = record.emblem_variant;   // the wheel type (issue #29); a style byte past 0 to 2 (a hand-edited save) fails the race's load, as the body variant always did
     player.colour = -1;
     const auto& colours = record.team_colours[static_cast<std::uint8_t>(record.colour_slot) % record.team_colours.size()];
     for (std::size_t line = 0; line < colours.size(); ++line) player.ownColours[line] = {colours[line].r, colours[line].g, colours[line].b};
@@ -155,6 +155,9 @@ core::Outcome<RaceStart> raceStartOfMenus(const MenuRaceChoice& choice, const ca
   applyRecord(start.value, record);
   applyRecordedStart(start.value, *mode, choice, record);
   if (const core::Status car = applyChosenCar(start.value, record, cars); !car.ok()) return Result::failure("the menus' race: " + car.error);
+  // The team's car number (issue #29): every mode's runner copies the record's byte 0x83 (`team_number`, a signed byte) into the hub's +0xDC at its race start (`0x2824B0`, `0x282A00`, `0x282D88`,
+  // `0x283308`, `0x2836F8`, `0x2839E0`), the word the grid entry paints on the car (a model under 12: `grid_order.cpp`). Until then the player's car was number 0 whatever the factory set.
+  start.value.selection.players[0].number = static_cast<std::int32_t>(choice.number);
   start.value.config.trackChoice = choice.track;   // the card's music: the set-up `0x213D58` copies `0x1DC0040` to the race's track word, and the sound's load reads its stream (`soundWantsOf`)
   if (const core::Status valid = load::validateSelection(start.value.selection); !valid.ok()) return Result::failure("the menus' race: " + valid.error);
   return start;

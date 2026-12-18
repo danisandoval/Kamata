@@ -71,7 +71,7 @@ struct PlayerSettings {
   bool logFile = true;                 // a run with no terminal writes kamata.log
   // [kamata]
   bool settingsShown = false;          // the settings menu has been shown at the first start (nothing reads it yet: S2 of docs/SETTINGS_PLAN.md)
-  bool checkUpdates = true;            // the launch asks GitHub for the latest release's number (host/update_check.h); a run nobody plays never does
+  bool checkUpdates = true;            // the launch asks GitHub for the latest release's number (host/update_check.h), and offers to update; a run nobody plays never does
   std::string updateNotified;          // the release the player was last asked about ("1.2.0"), written by the launch; empty: none
 };
 

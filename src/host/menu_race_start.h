@@ -19,7 +19,8 @@ namespace kamata::host {
 
 // The runner's choice, words as the machine gives them.
 struct MenuRaceChoice {
-  std::uint32_t course = 0, timeOfDay = 0, classId = 0, round = 0, laps = 0, reverse = 0, car = 0, points = 0;
+  std::uint32_t course = 0, timeOfDay = 0, classId = 0, round = 0, laps = 0, reverse = 0, car = 0;
+  std::uint32_t number = 0;   // the team's car number (`race_start::kNumber`, the record's `team_number` as a signed word): the player's car's `PlayerMenu::number` (issue #29: dropped until then)
   std::int32_t track = 0;   // the course card's music (`race_start::kTrack`, `0x1DC0040`): the race's `trackChoice`, -1 none (playtest 3)
   std::uint32_t mode = 0;   // the runner's mode word (`race_start::kMode`, hub +0): 0 Grand Prix, 1 Duel, 2 Time Attack, 3 Free Run, 4 99 Trial, 5 Pac-Man (playtest 3: routed)
   std::uint32_t variant = 0;   // the mode half of the record's word `0x1E2D14C` (`race_start::kVariant`): the Time Attack class, which `0x27FCD8` reads to pick the record tables of a Time Attack or Free Run race (D1947 4)

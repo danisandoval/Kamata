@@ -47,7 +47,7 @@ inline constexpr Site kSiteAddition = 0;
 void sceneWords(MenuKit& kit, std::uint16_t kind, Site site, std::initializer_list<std::uint32_t> words);
 
 // The `CarPaint` request of the record's team colours (the colour slot's four colours, each red | green << 8 | blue << 16): what the host paints a screen's cars with (the car select's list, the garage, the
-// status report's turntable). An addition of ours, no call of the game's.
+// status report's turntable), and the team's car number, style and wheel type (the record's `team_number`, `emblem_index` and `emblem_variant`, words 4 to 6: every car the game's menus build carries them, issue #29, D1464). An addition of ours, no call of the game's.
 void teamPaint(MenuKit& kit, Site site);
 
 }  // namespace kamata::ui::menu::kit::ext::runner
