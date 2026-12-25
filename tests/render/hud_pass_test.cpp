@@ -228,12 +228,35 @@ void run(rhi::Device& device) {
     Layer2d hud;
     hud.quads.push_back(flat(40, 40, 80, 80, {1, 0, 0, 1}));
     rhi::CommandList* cl = device.begin();
-    CHECK(pass.record(*cl, *whole, hud, 0).ok() && pass.record(*cl, *inset, Layer2d{}, 1).ok());
-    device.wait(device.submit(cl));
+    CHECK(pass.record(*cl, *whole, hud, 0).ok() && pass.record(*cl, *inset, hud, 1).ok());
+    const auto fence = device.submit(cl);
+    pass.releaseLayerPictures();   // a scene drop while both slots may still be in flight
+    device.wait(fence);
     CHECK(device.removedReason() == 0);
     const auto wholeImage = readTexture(device, *whole);
     const auto insetImage = readTexture(device, *inset);
     CHECK(is(at(wholeImage, 381, 193, 1920), 255, 0, 0, 255, 8) && is(at(insetImage, 360, 72, 720), 0, 0, 0, 0));
+    CHECK(draw(device, pass, hud, 1920, 0, 1080) == wholeImage);
+  }
+
+  // Both an empty layer and one wholly above the visible rows must clear an earlier picture.
+  {
+    const auto target = makeHudTarget(device, kWidth, kHeight);
+    Layer2d visible;
+    visible.quads.push_back(flat(40, 40, 80, 80, {1, 0, 0, 1}));
+    Layer2d outside;
+    outside.quads.push_back(flat(40, -200, 80, 80, {1, 0, 0, 1}));
+    const auto record = [&](const Layer2d& layer) {
+      auto* cl = device.begin();
+      CHECK(pass.record(*cl, *target, layer, 0).ok());
+      device.wait(device.submit(cl));
+    };
+    for (const Layer2d& blank : {Layer2d{}, outside}) {
+      record(visible);
+      record(blank);
+      const auto image = readTexture(device, *target);
+      CHECK(std::all_of(image.begin(), image.end(), [](std::uint8_t channel) { return channel == 0; }));
+    }
   }
 
   // A flat opaque-alpha quad: the layer's (40, 40) to (120, 120) is the target's (28, 30) to (84, 90).

@@ -24,7 +24,45 @@ constexpr float kGuardBand = 2047.0f;
 // The room the lamps may take of the frame's own geometry (the smoke's full pool keeps its own, `kMaxEffectVertices`): a lamp is 63 vertices and 144 indices, a glare 4 and 6. The farthest lamps of a frame beyond the
 // limit are not drawn (the blocks are listed nearest first); a frame has not been seen to reach it.
 constexpr std::size_t kMaxLamps = 256, kMaxGlares = 1024;
-static_assert(kMaxLamps * 63 + kMaxGlares * 4 + view::kMaxParticles * 12u <= kMaxEffectVertices && kMaxLamps * 144 + kMaxGlares * 6 + view::kMaxParticles * 18u <= kMaxEffectIndices, "the lamps and the smoke fit the room of the frame's own geometry");
+static_assert(kMaxLamps * 63 + kMaxGlares * 4 + 14 + view::kMaxParticles * 12u <= kMaxEffectVertices && kMaxLamps * 144 + kMaxGlares * 6 + 36 + view::kMaxParticles * 18u <= kMaxEffectIndices, "the lamps and the smoke fit the room of the frame's own geometry");
+
+// The sun fan (course-draw-passes.md 1.5). A zero disc radius selects a single visibility value for the whole fan in the halo shader.
+void addSun(CommandStream& stream, const Scene& scene, const Eye& eye, const LampTables& tables) {
+  const auto& p = scene.sun.position;
+  const core::Vec4 clip = core::transform(stream.frame.skyViewProjection, {p[0], p[1], p[2], 1.0f});
+  if (!(clip.w > 0.0f)) return;
+  const float x = clip.x / clip.w, y = clip.y / clip.w;
+  const float halfWidth = kHalfColumns * eye.aspect / kReferenceAspect;
+  const float column = x * halfWidth, line = -y * kHalfFieldLines;
+  if (std::abs(column) >= halfWidth + 8.0f || std::abs(line) >= kHalfFieldLines + 8.0f) return;
+  const float distance = std::sqrt(column * column + 4.0f * line * line);
+  HaloVertex v{};
+  v.x = x;
+  v.y = y;
+  v.centreX = (0.5f + 0.5f * x) * eye.width;
+  v.centreY = (0.5f - 0.5f * y) * eye.height;
+  std::copy(scene.sun.colour.begin(), scene.sun.colour.end(), v.disc);
+  v.alpha = std::trunc(std::max(1.0f, 3.0f - distance / 100.0f) * 20.0f);
+  auto& effects = stream.effects;
+  const auto centre = static_cast<std::uint32_t>(effects.vertices.size());
+  addHaloVertex(effects, v);
+  v.alpha = 0.0f;
+  constexpr float radius = 600.0f;
+  for (const auto& point : tables.disc) {
+    v.x = x + point[0] * (radius / kLampDiscRadius) / halfWidth;
+    v.y = y - point[1] * (radius / kLampDiscRadius) / kHalfFieldLines;
+    addHaloVertex(effects, v);
+  }
+  Draw draw;
+  draw.mesh = kEffectMesh;
+  draw.firstIndex = static_cast<std::uint32_t>(effects.indices.size());
+  draw.indexCount = 36;
+  draw.material = scene.haloMaterial;
+  for (std::uint32_t i = 1; i <= 12; ++i) {
+    effects.indices.insert(effects.indices.end(), {centre, centre + i, centre + i + 1});
+  }
+  stream.draws[static_cast<std::size_t>(PassKind::LampGlow)].push_back(draw);
+}
 
 // One lamp's 48 triangles (docs/behaviour/course-lamps.md 2.3): the star, six spikes, and two circles. Every vertex carries the place it samples the disc at (the disc's rim at its angle, stretched along the spokes).
 void addLamp(EffectGeometry& effects, const Eye& eye, const LampTables& tables, const SceneLamp& lamp, const Seen& at, const Placed& centre, float disc, float scale) {
@@ -191,13 +229,16 @@ core::Status addBlinkStrips(CommandStream& stream, const Scene& scene, const vie
 }  // namespace
 
 core::Status addLampDraws(CommandStream& stream, const Scene& scene, const view::ViewFacts& drawn) {
-  if (!view::isPosed(drawn.camera) || scene.courseLamps.empty()) return core::done();
+  if (!view::isPosed(drawn.camera) || (!scene.sun.enabled && scene.courseLamps.empty())) return core::done();
+  const Eye eye = makeEye(stream, drawn.camera);
+  const LampTables tables = makeLampTables();
+  if (scene.sun.enabled) addSun(stream, scene, eye, tables);
+  if (scene.courseLamps.empty()) return core::done();
   const view::CourseFacts& course = drawn.course;
   for (std::uint16_t i = 0; i < course.blockCount; ++i) {
     if (course.blocks[i].block >= scene.courseLamps.size()) return core::failed("the course's block list names block " + std::to_string(course.blocks[i].block) + ", and the scene's lamps cover " + std::to_string(scene.courseLamps.size()));
   }
-  const Eye eye = makeEye(stream, drawn.camera);
-  addHalos(stream, scene, course, eye, makeLampTables());
+  addHalos(stream, scene, course, eye, tables);
   const BlinkTables blink = makeBlinkTables();
   addGlares(stream, scene, course, eye, blink, drawn.raceTicks);
   return addBlinkStrips(stream, scene, course, blink, drawn.raceTicks);

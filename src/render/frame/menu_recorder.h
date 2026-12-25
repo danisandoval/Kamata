@@ -31,6 +31,9 @@ class MenuRecorder {
   // still in flight first. The next draw makes what it needs again; the trail begins black, as after its `reset`. The sheets stay.
   void releasePictures();
 
+  // How many layers were not drawn again because the HUD target already held them (quads only, nothing bound).
+  std::uint64_t reusedLayers() const;
+
   // Draws `layer` (built for `output`'s aspect) over `output` (RGBA8), cleared to black first when `clearFirst`, and gives `output` `finalUse`. Returns the fence value the GPU reaches after it. Fails, with nothing drawn, for a layer the
   // HUD pass refuses.
   core::Outcome<std::uint64_t> draw(const Layer2d& layer, bool clearFirst, rhi::Texture& output, std::uint32_t finalUse);

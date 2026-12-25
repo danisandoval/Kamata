@@ -96,7 +96,7 @@ class FrameRecorder {
   // frame's views will have is made again then. With no rectangle it only warms the whole picture's vendor context (a recorder made with its scene, not given one by `replaceScene`). Submit thread; throws rhi::Error for a device failure.
   void prepareViews(std::span<const PictureRect> rects);
   // Puts a scene of nothing in place of the one drawn (docs/status/k8/memory.md P6, P3, P4: a scene no picture shows until the next `replaceScene`), with no wait for the GPU: the old scene's resources go to the
-  // retire queue as at a swap. **Nothing may be drawn with the recorder until the next `replaceScene`**: a stream that names a mesh or a material fails its check (`Executor::check`). Submit thread. Throws
+  // retire queue as at a swap, and so are the HUD's layer pictures (the next record makes them again). **Nothing may be drawn with the recorder until the next `replaceScene`**: a stream that names a mesh or a material fails its check (`Executor::check`). Submit thread. Throws
   // rhi::Error for a device failure.
   void dropScene();   // (the executor's own scene of nothing, made at the first drop and kept: `Executor::dropScene`)
   // The pass that skins the opening cinematic's character on the GPU, for the scene in place (`Executor::setCharacterSkin`; null: none). A scene put in place after it has none.

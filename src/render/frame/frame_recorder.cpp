@@ -396,6 +396,9 @@ void FrameRecorder::dropScene() {
   impl_->refuseReleased();
   impl_->sceneInPlace = false;
   impl_->executor.dropScene();   // (its scene of nothing is made once and kept: about 2 ms the first time on this PC, the debug layer on)
+  // These per-slot intermediates are redrawn in full. Retire them behind submitted work, keeping the composed output intact.
+  impl_->hudPass.releaseLayerPictures();
+  impl_->preGradePass.releaseLayerPictures();
   impl_->dropHistory();
 }
 void FrameRecorder::enableRayTracing(const Scene& scene, const RtOptions& options, std::shared_ptr<const RtGeometryTable> table) {

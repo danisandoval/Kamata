@@ -29,10 +29,11 @@ std::vector<std::uint32_t> toColours(const CpuTexture& texture) {
 }
 
 std::vector<std::uint8_t> toRgba8(const CpuTexture& texture) {
-  const std::vector<std::uint32_t> colours = toColours(texture);
-  std::vector<std::uint8_t> bytes(colours.size() * 4);
-  for (std::size_t i = 0; i < colours.size(); ++i) {
-    const std::uint32_t word = expandGameColour(colours[i]);
+  const auto count = texture.indexed ? texture.indices.size() : texture.colours.size();
+  std::vector<std::uint8_t> bytes(count * 4);
+  for (std::size_t i = 0; i < count; ++i) {
+    const auto colour = texture.indexed ? texture.palette[texture.indices[i]] : texture.colours[i];
+    const std::uint32_t word = expandGameColour(colour);
     for (std::size_t c = 0; c < 4; ++c) bytes[i * 4 + c] = static_cast<std::uint8_t>(word >> (8 * c));
   }
   return bytes;

@@ -152,7 +152,7 @@ view::TrailFacts trailFactsOf(const sim::LightTrails& trails, const sim::SimStat
 
 // The car's colour table as the contract holds it: the game's own bytes.
 // The car's lamp glow as the game's gate reads it (0x228D98; docs/behaviour/car-lamp-glow.md 2): the level is the status record's first level (the word 0x228CF0 copies to the table's first colour), the
-// class its `index`: one lamp for the class 0x11, two (the second mirrored in x) below it, the star's alpha over 6 for the class 0x10. No glow for a level of zero or a class the table does not hold.
+// class its `index`: one lamp for the class 0x11, two (the second mirrored in x) below it, the disc's alpha over 6 for the class 0x10. No glow for a level of zero or a class the table does not hold.
 view::GlowFacts glowFactsOf(const sim::LampGlowData& data, const sim::PlayerStatus& status) {
   constexpr std::int32_t kSingleLampClass = 0x11, kDimmedClass = 0x10;
   view::GlowFacts glow;

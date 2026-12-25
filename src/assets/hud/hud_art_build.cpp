@@ -3,6 +3,7 @@
 #include <cstdio>
 #include <iterator>
 #include <map>
+#include <optional>
 #include <string>
 #include <utility>
 
@@ -172,6 +173,27 @@ core::Status composeKindFiles(GameFiles& game, const HudRelease& release, const 
   return core::done();
 }
 
+// The two fills stay fixed throughout cutSprites. Consecutive cells can share
+// their register's decoded pictures, but each rectangle needs its own check.
+class LastSpritePictures {
+ public:
+  const CpuTexture* written(const gs::ImageMemory& zeros, const gs::ImageMemory& ones, const HudSprite& sprite) {
+    if (zeros_ != &zeros || ones_ != &ones || texture_ != sprite.texture) {
+      pictures_ = readRegisterPictures(zeros, ones, sprite.texture);
+      zeros_ = &zeros;
+      ones_ = &ones;
+      texture_ = sprite.texture;
+    }
+    return writtenCell(pictures_, sprite);
+  }
+
+ private:
+  const gs::ImageMemory* zeros_ = nullptr;
+  const gs::ImageMemory* ones_ = nullptr;
+  std::uint64_t texture_ = 0;
+  RegisterPictures pictures_;
+};
+
 // Each sprite of the table cut from the memory whose block it names: its sheet and its lit sheet. A sprite no memory wrote keeps no sheet.
 core::Status cutSprites(const std::vector<HudSprite>& table, const HudRelease& release, const Memories& memories, HudArt& art, KnownSheets& known) {
   struct Candidate {
@@ -189,6 +211,7 @@ core::Status cutSprites(const std::vector<HudSprite>& table, const HudRelease& r
                                   {Memory::Common, release.commonBaseBlock, &memories.common, &memories.commonOnes, nullptr, nullptr},
                                   {Memory::Map, release.mapBaseBlock, &memories.map, &memories.mapOnes, nullptr, nullptr}};
   constexpr std::size_t kTachometerCandidate = 1;   // the second of the candidates, after the panels'
+  LastSpritePictures unlit, lit;
   art.sprites.resize(table.size());
   for (std::size_t i = 0; i < table.size(); ++i) {
     const HudSprite& sprite = table[i];
@@ -205,15 +228,15 @@ core::Status cutSprites(const std::vector<HudSprite>& table, const HudRelease& r
       const std::size_t at = sweepSprite && order <= kTachometerCandidate ? kTachometerCandidate - order : order;   // the tachometer's memory first, then the panels'
       const Candidate& candidate = candidates[at];
       if (parseTextureRegister(sprite.texture).texelBlock != candidate.baseBlock) continue;
-      CpuTexture picture;
-      if (!cellWritten(*candidate.zeros, *candidate.ones, sprite, picture)) continue;
-      out.sheet = internSheet(art.sheets, known, {candidate.memory, sprite.texture}, picture);
+      const auto* picture = unlit.written(*candidate.zeros, *candidate.ones, sprite);
+      if (!picture) continue;
+      out.sheet = internSheet(art.sheets, known, {candidate.memory, sprite.texture}, *picture);
       out.litSheet = out.sheet;
       if (candidate.litZeros != nullptr) {
-        CpuTexture litPicture;
+        const auto* litPicture = lit.written(*candidate.litZeros, *candidate.litOnes, sprite);
         // Both orders play the same files, so a cell one wrote the other wrote too: a failure here is a bug of the files or of the order, not a sprite without a lit picture.
-        if (!cellWritten(*candidate.litZeros, *candidate.litOnes, sprite, litPicture)) return core::failed("the sprite " + std::to_string(i) + " is written in the unlit order of the panel files and not in the lit one");
-        out.litSheet = internLitSheet(art.sheets, known, sprite.texture, out.sheet, litPicture);
+        if (!litPicture) return core::failed("the sprite " + std::to_string(i) + " is written in the unlit order of the panel files and not in the lit one");
+        out.litSheet = internLitSheet(art.sheets, known, sprite.texture, out.sheet, *litPicture);
       }
       break;
     }

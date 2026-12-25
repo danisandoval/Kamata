@@ -63,6 +63,7 @@ enum class AlphaTest2d : std::uint8_t {
 };
 
 struct Rgba {
+  bool operator==(const Rgba&) const = default;
   float red = 1.0f, green = 1.0f, blue = 1.0f, alpha = 1.0f;
 };
 
@@ -78,6 +79,7 @@ enum class Filter2d : std::uint8_t {
 // `angle` radians, clockwise on the screen, about the point (`pivotX`, `pivotY`) of the virtual space (a needle turns about its hub; 0 leaves the quad
 // as it is and the pivot is not read).
 struct Quad2d {
+  bool operator==(const Quad2d&) const = default;
   float x = 0.0f, y = 0.0f, width = 0.0f, height = 0.0f;
   float u0 = 0.0f, v0 = 0.0f, u1 = 1.0f, v1 = 1.0f;
   float angle = 0.0f, pivotX = 0.0f, pivotY = 0.0f;
@@ -99,6 +101,7 @@ constexpr std::uint32_t kAfterAllQuads = 0xFFFFFFFFu;
 // coordinates and the filter unread), and may be drawn between the quads: `quadsBefore` is the number of the layer's quads drawn before it (0 under every quad; `kAfterAllQuads`, the default,
 // after every quad, as before version 4). The members after `blend` are version 4's, appended so that a producer of version 3 builds the same triangle.
 struct Triangle2d {
+  bool operator==(const Triangle2d&) const = default;
   float x0 = 0.0f, y0 = 0.0f, x1 = 0.0f, y1 = 0.0f, x2 = 0.0f, y2 = 0.0f;
   Rgba colour0, colour1, colour2;
   Blend2d blend = Blend2d::Alpha;
@@ -113,6 +116,7 @@ struct Triangle2d {
 // (`trianglesInOrder`; a producer that cannot promise it sorts its triangles first, stably). The order is the producer's and is part of the value (hashed as it is); a producer that builds a list
 // from a container with no stable order sorts it first.
 struct Layer2d {
+  bool operator==(const Layer2d&) const = default;
   float width = kLayer2dWidth;   // the virtual space's width (version 3): 640 or wider, hashed
   std::vector<Quad2d> quads;
   std::vector<Triangle2d> triangles;

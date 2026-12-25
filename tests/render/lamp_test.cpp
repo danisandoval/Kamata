@@ -55,6 +55,31 @@ SceneGlare glareAt(float x, float y, float z, std::int16_t phase, std::int16_t s
 
 // One suite of a merged test executable: its runner's main calls it (tests/suite_runner.h).
 int runLampUnit() {
+  // The sky fan follows the view, vanishes behind the eye or outside the view and leaves disabled courses alone.
+  {
+    Scene scene;
+    scene.courseLamps.resize(1);
+    view::ViewFacts facts{};
+    auto stream = rigStream(facts);
+    stream.frame.skyViewProjection = stream.frame.viewProjection;
+    const auto& draws = stream.draws[static_cast<std::size_t>(PassKind::LampGlow)];
+    scene.sun.position = {0, 0, 20};
+    scene.sun.colour = {1, 0.75f, 0.25f};
+    CHECK(detail::addLampDraws(stream, scene, facts).ok() && draws.empty());
+    scene.sun.enabled = true;
+    scene.sun.position[2] = -20;
+    CHECK(detail::addLampDraws(stream, scene, facts).ok() && draws.empty());
+    scene.sun.position = {100, 0, 20};
+    CHECK(detail::addLampDraws(stream, scene, facts).ok() && draws.empty());
+    scene.sun.position = {0, 0, 20};
+    CHECK(detail::addLampDraws(stream, scene, facts).ok());
+    CHECK(draws.size() == 1 && draws.front().indexCount == 36);
+    CHECK(stream.effects.vertices.size() == 14 && stream.effects.indices.size() == 36);
+    const auto& centre = stream.effects.vertices.front();
+    CHECK(centre.colour[1] == 0.75f && centre.colour[2] == 0.25f);
+    CHECK(near(centre.colour[3], 60.0f / 128.0f, 1.0f / 128.0f));
+    CHECK(stream.effects.vertices.back().colour[3] == 0.0f);
+  }
   // The blink tables, as the game's memory holds them (read at tick 2512 of the owner's race r4; a double-precision sine gives 95 and 32 where the game's sinf gives 96 and 31).
   const BlinkTables blink = makeBlinkTables();
   const std::uint8_t fadeIn[15] = {0, 1, 5, 12, 21, 32, 44, 57, 70, 83, 96, 106, 115, 122, 126};

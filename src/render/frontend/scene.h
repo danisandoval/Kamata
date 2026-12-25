@@ -298,11 +298,18 @@ struct SceneMenus {
   SceneTurntableSweep sweep;           // the status report's turntable sweep (not present but in a menu set's scene)
 };
 
+struct SceneSun {
+  std::array<float, 3> position{};  // lifted sky coordinates
+  std::array<float, 3> colour{};    // linear factors
+  bool enabled = false;
+};
+
 struct Scene {
   std::vector<SceneMesh> meshes;
   std::vector<Material> materials;
   std::vector<SceneTexture> textures;                  // the course's (ascending key order), then the cars' (the order of `assets::RenderAssets::carTextures`)
   std::vector<std::array<MeshDraws, 2>> courseBlocks;  // per block, passes 0 and 1
+  SceneSun sun;
   std::vector<SceneBlockLamps> courseLamps;            // per block: the lamps of pass 2 and the glares of pass 3 (empty for a course that is not lit)
   std::vector<MeshDraws> sky;                          // one per sky record (at most `behaviour::kSkyRecordCount`, pass_behaviour.h: the gradient, the clouds, the added piece)
   std::vector<SceneCar> cars;                          // in the race's order

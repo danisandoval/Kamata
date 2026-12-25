@@ -98,6 +98,25 @@ struct VSOut {
 #endif
 };
 
+// Course-draw-passes.md 1.5. The same visibility scales the entire sun fan. Evaluate at its centre vertex only.
+float sunVisibility(float2 centre)
+{
+    ByteAddressBuffer fc = KAMATA_HEAP(ByteBuffer, gHeapBase + SCENE_SLOT_FRAME);
+    Texture2D<float> depth = KAMATA_HEAP(Tex2DFloat, gHeapBase + SCENE_SLOT_DEPTH);
+    const float2 size = float2(fc.Load(FC_RENDER_WIDTH), fc.Load(FC_RENDER_WIDTH + 4));
+    const float2 scale = float2(size.y * REFERENCE_ASPECT / REFERENCE_COLUMNS, size.y * 2.0 / REFERENCE_ROWS);
+    const float2 border = float2(32, 16) * scale;
+    float visible = 0.0;
+    [loop] for (int y = -3; y <= 4; ++y) {
+        [loop] for (int x = -7; x <= 8; ++x) {
+            const float2 tap = centre + float2(x, y) * scale;
+            if (any(tap < border) || any(tap >= size - border)) continue;
+            if (depth.Load(int3(int2(tap), 0)) == 0.0) visible += 1.0;
+        }
+    }
+    return visible / 128.0;
+}
+
 VSOut main_vs(VSIn v)
 {
     if (gMode == MODE_HALO || gMode == MODE_GLARE) {
@@ -106,6 +125,8 @@ VSOut main_vs(VSIn v)
         VSOut o = (VSOut)0;
         o.pos = float4(v.position, 1.0);
         o.colour = v.colour;
+        if (gMode == MODE_HALO && v.normal.z == 0.0 && v.colour.a > 0.0)
+            o.colour.a *= sunVisibility(v.colourB.xy);
         o.uv = v.uv;
         o.normal = v.normal;
         o.carLight = v.colourB;
@@ -405,6 +426,7 @@ PSOut overlayOut(float3 rgb)
 
 PSOut haloPixel(VSOut i)
 {
+    if (i.normal.z == 0.0) return overlayOut(i.colour.rgb * i.colour.a);
     ByteAddressBuffer fc = KAMATA_HEAP(ByteBuffer, gHeapBase + SCENE_SLOT_FRAME);
     Texture2D<float> depth = KAMATA_HEAP(Tex2DFloat, gHeapBase + SCENE_SLOT_DEPTH);
     const uint2 size = uint2(fc.Load(FC_RENDER_WIDTH), fc.Load(FC_RENDER_WIDTH + 4));
@@ -426,7 +448,7 @@ PSOut haloPixel(VSOut i)
         if (alpha <= 0.0) continue;
         const int2 pixel = int2(floor(centreOut + (tap - centreGame) * outputPerGame));
         if (any(pixel < 0) || any(pixel >= int2(size))) continue;
-        if (i.pos.z >= depth.Load(int3(pixel, 0))) texel += weight * min(alpha, 1.0) * i.colour.rgb;   // the disc is drawn where it is at least as near as the scene; the buffer holds no more than one (a car's disc can ask for nearly two)
+        if (i.pos.z >= depth.Load(int3(pixel, 0))) texel += weight * min(alpha, 1.0) * i.colour.rgb;   // the disc is drawn where it is at least as near as the scene; the buffer holds no more than one
     }
     return overlayOut(texel * i.colour.a);
 }

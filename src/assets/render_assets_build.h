@@ -14,6 +14,8 @@
 
 namespace kamata::assets {
 
+core::Outcome<RenderSun> readCourseSun(const ExecutableImage& image, const LightRelease& light, std::uint32_t group, std::uint32_t sub);
+
 // What the race asks of the car side: its model, body variant, part set (the wheel type), the colour entry (negative: the player's own colours) with those colours, and the number.
 struct RaceCarRequest {
   std::int32_t model = 0;

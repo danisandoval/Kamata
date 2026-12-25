@@ -57,7 +57,7 @@ constexpr std::uint32_t kCommandStreamVersion = 22;  // 22: the scenery objects'
 //                has any in a race or the cinematic, and an empty pass does not enter the stream's hash
 //  TurntableSweep   the status report's turntable sweep (docs/behaviour/menus/status_report.md, "The turntable sweep"): the turntable car's or engine's parts drawn again, last of the 3D, the sweep's alpha picture read at the coordinate the second matrix
 //                makes of each vertex's place (`PassShading::Sweep`) and its black laid over the picture by its alpha; only a status report's frame has any, and an empty pass does not enter the stream's hash
-// The game's sun flare (draws nothing in a race), the depth of field (the intro and the demo only) and the HUD are not passes of the scene: the first never draws, the other two run after it
+// Sun glare shares LampGlow (course-draw-passes.md 1.5). The depth of field (intro and demo only) and HUD run after the scene
 // (`post`, `hud_pass`; the 2D layer is `CommandStream::layer`). The entries with no producer yet are the slots the plan's packages fill; they draw nothing while their list is empty.
 enum class PassKind : std::uint8_t { Sky, Course0, Course1, CourseGlow2, CourseHalo3, CourseStrips3, Props, SceneObjects, CarBodies, Shadows, CarGlass, CarEnvironment, SceneObjectEnvironment, LightTrails, LampGlow, Smoke, Sparks, Character, MenuFloor, TurntableSweep };
 constexpr std::size_t kPassCount = static_cast<std::size_t>(PassKind::TurntableSweep) + 1;

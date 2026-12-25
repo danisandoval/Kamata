@@ -57,9 +57,8 @@ RenderTexture expandCarTexture(const CpuTexture& texture) {
   RenderTexture out;
   out.width = texture.width;
   out.height = texture.height;
-  const std::vector<std::uint32_t> words = toColours(texture);
-  std::vector<std::uint32_t> rgba(words.size());
-  for (std::size_t i = 0; i < words.size(); ++i) rgba[i] = expandGameColour(words[i]);
+  auto rgba = toColours(texture);
+  for (auto& word : rgba) word = expandGameColour(word);
   out.levels.push_back(std::move(rgba));
   return out;
 }
@@ -324,6 +323,24 @@ ReflectionPictures reflectionPicturesOf(const ReflectionSources& sources) {
 
 }  // namespace
 
+// 0x22BA20 selects both rows by time of day, independently of the direction of travel (COURSE_MODEL.md 12).
+core::Outcome<RenderSun> readCourseSun(const ExecutableImage& image, const LightRelease& light, std::uint32_t group, std::uint32_t sub) {
+  using Result = core::Outcome<RenderSun>;
+  RenderSun sun;
+  if (group >= 7 || sub >= 2) return Result::success(sun);
+  ImageReader reader(image);
+  for (std::uint32_t axis = 0; axis < 3; ++axis) {
+    const std::uint32_t offset = sub * 16 + axis * 4;
+    sun.position[axis] = reader.f32(light.sunPoints + offset);
+    const auto channel = reader.u32(light.sunColours + offset);
+    if (!reader.status().ok()) return Result::failure(reader.status().error);
+    if (!std::isfinite(sun.position[axis]) || channel > 255) return Result::failure("invalid sun point or glare colour");
+    sun.colour[axis] = static_cast<float>(channel);
+  }
+  sun.enabled = true;
+  return Result::success(sun);
+}
+
 void RenderTextures::add(const geometry::TextureKey& key, RenderTexture texture) { textures_[key] = std::move(texture); }
 
 const RenderTexture* RenderTextures::find(const geometry::TextureKey& key) const {
@@ -373,6 +390,9 @@ core::Outcome<RenderAssets> buildRenderAssets(GameFiles& game, const ExecutableI
   const auto pack = parseCoursePack(packFile.value, courseGroup);
   if (!pack.ok()) return failure("the course pack", pack.error);
   const std::uint32_t courseKey = release.geometry.courseEntries[courseEntryIndex] - release.entries.courseFileFirst;
+  const auto sun = readCourseSun(image, release.light, courseGroup, courseKey % release.entries.coursesPerGroup);
+  if (!sun.ok()) return failure("the course sun", sun.error);
+  assets.course.sun = sun.value;
   const auto reflection = loadReflectionSources(game, image, courseKey);
   if (!reflection.ok()) return failure("the reflection pictures", reflection.error);
   assets.reflection = reflectionPicturesOf(reflection.value);

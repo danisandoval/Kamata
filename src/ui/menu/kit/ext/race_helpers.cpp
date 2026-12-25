@@ -38,6 +38,10 @@ view::MenuCall& send(MenuKit& kit, Site site, std::uint32_t slot, std::uint32_t 
   return call;
 }
 
+void sendCourseName(MenuKit& kit, Site site) {
+  send(kit, site, kSendCourse0 + 2 * 4, kit.state().race.course + 1);
+}
+
 std::uint32_t titlePlate(MenuKit& kit) {
   constexpr std::uint32_t kClassWord = 0x1E2D14A;
   return titlePlateOf(kit.state().outside[outside_word::kRaceMode], kit.record().difficulty, static_cast<std::int16_t>(runner::prefixHalf(kit, kClassWord)));

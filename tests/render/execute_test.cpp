@@ -527,9 +527,8 @@ Scene makeMarkScene() {
   return scene;
 }
 
-// The picture of `makeMarkScene` on `device`. Empty when it could not be drawn.
-std::vector<std::uint8_t> markPicture(rhi::Device& device) {
-  const Scene scene = makeMarkScene();
+// One still of the supplied scene. Empty when it could not be drawn.
+std::vector<std::uint8_t> stillPicture(rhi::Device& device, const Scene& scene) {
   Settings settings;
   settings.renderWidth = settings.renderHeight = kSize;
   settings.jitter = false;
@@ -542,11 +541,29 @@ std::vector<std::uint8_t> markPicture(rhi::Device& device) {
   return readColourRgba8(device, *targets.colour);
 }
 
+// The top of the wall projects to row 14. A sun above it adds red across both sky and wall.
+// With the same sun behind the wall the depth samples block the entire fan.
+void checkSunVisibility(rhi::Device& device) {
+  Scene scene = makeScene();
+  scene.sun.enabled = true;
+  scene.sun.colour = {1, 0, 0};
+  scene.sun.position = {0, -4, 10};
+  scene.haloMaterial = MaterialId{kFlat};
+  const auto clear = stillPicture(device, scene);
+  scene.sun.position[1] = -2;
+  const auto hidden = stillPicture(device, scene);
+  CHECK(clear.size() == std::size_t{4} * kSize * kSize && clear.size() == hidden.size());
+  if (clear.size() != std::size_t{4} * kSize * kSize || clear.size() != hidden.size()) return;
+  CHECK(pixel(clear, 32, 8)[0] > 30 && pixel(clear, 32, 20)[0] > 20);
+  CHECK(nearColour(pixel(hidden, 32, 8), 0, 0, 255));
+  CHECK(nearColour(pixel(hidden, 32, 20), 0, 255, 0));
+}
+
 // The items' own steps (`makeItemSteps`) leave the picture the materials' steps leave, the picture's alpha but for what a solid item writes over a window batch (none here), and the marks: a pixel of the low band has
 // no mark after the item drawn whole and then marked (the glass shows), a pixel of the high band keeps it (no glass), and an item that overlaps itself in one plane ends as its band pair does. Until 2026-12-09 the
 // picture was compared byte for byte with the general steps' (gone with the general shaders, the PC's A/B): it is now held by its hash on the two adapters it was equal on, every channel of every pixel.
 void checkItemSteps(rhi::Device& device) {
-  const std::vector<std::uint8_t> image = markPicture(device);
+  const std::vector<std::uint8_t> image = stillPicture(device, makeMarkScene());
   CHECK(image.size() == std::size_t{4} * kSize * kSize);
   if (image.size() != std::size_t{4} * kSize * kSize) return;
   checkStillPicture(image);                                    // the rest of the scene is as it was
@@ -966,7 +983,10 @@ int runOn(std::size_t adapter, rhi::ShaderStencilRef stencilRef) {
     bad.transforms.resize(1000);
     CHECK(refused(bad, 0));
     checkRecorderParts(*device, scene, first->value.stream, second->value.stream);
-    if (stencilRef == rhi::ShaderStencilRef::Auto) checkItemSteps(*device);
+    if (stencilRef == rhi::ShaderStencilRef::Auto) {
+      checkItemSteps(*device);
+      checkSunVisibility(*device);
+    }
     if (stencilRef == rhi::ShaderStencilRef::Auto) checkCarSplit(adapter);
     device->flush();
     for (const rhi::DebugMessage& m : device->takeDebugMessages()) CHECK(!m.clearValueMismatch());   // every pass clears to its target's creation value

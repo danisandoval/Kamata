@@ -35,7 +35,11 @@ FadePass::~FadePass() = default;
 core::Status FadePass::record(rhi::CommandList& cl, const ScreenFades& fades) {
   Impl& m = *impl_;
   bool any = false;
-  for (const core::Vec4& fade : fades.colour) {
+  auto first = fades.colour.begin();
+  for (auto it = first; it != fades.colour.end(); ++it) {
+    const auto& fade = *it;
+    // An opaque fullscreen fade replaces all earlier RGB. No fade writes alpha.
+    if (fade.w == 1.0f) first = it;
     if (!unit(fade.x) || !unit(fade.y) || !unit(fade.z) || !unit(fade.w)) return core::failed("a screen fade has a colour or an alpha outside 0 to 1");
     any = any || fade.w > 0.0f;
   }
@@ -48,7 +52,8 @@ core::Status FadePass::record(rhi::CommandList& cl, const ScreenFades& fades) {
   cl.setPipeline(m.pipeline.get());
   cl.setViewport({0.0f, 0.0f, static_cast<float>(m.targets.width), static_cast<float>(m.targets.height)});
   cl.setScissor({0, 0, static_cast<std::int32_t>(m.targets.width), static_cast<std::int32_t>(m.targets.height)});
-  for (const core::Vec4& fade : fades.colour) {
+  for (auto it = first; it != fades.colour.end(); ++it) {
+    const auto& fade = *it;
     if (!(fade.w > 0.0f)) continue;
     const float words[4] = {fade.x, fade.y, fade.z, fade.w};
     cl.setConstants(0, words, 4);

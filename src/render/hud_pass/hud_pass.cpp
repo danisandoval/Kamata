@@ -181,12 +181,7 @@ void writeTriangles(rhi::Buffer& triangleBuffer, const Layer2d& layer, const std
 }
 
 // The layer's picture for this target (made again when the target needs another whole multiple, or the layer another width).
-core::Status ensureLayerPicture(rhi::Device& device, LayerPicture& slot, const rhi::Texture& hud, const Layer2d& layer) {
-  if (!validLayer2dWidth(layer.width)) return core::failed("hud pass: the layer's width " + std::to_string(layer.width) + " is outside " + std::to_string(static_cast<int>(kLayer2dWidth)) + " to " + std::to_string(static_cast<int>(kLayer2dMaxWidth)));
-  const std::uint32_t scale = hudLayerScaleFor(hud.width(), hud.height(), layer.width);
-  const std::uint32_t pictureWidth = hudLayerPictureWidth(layer.width, scale);
-  constexpr std::uint32_t kLargestTexture = 16384;   // Direct3D 12's texture size limit
-  if (pictureWidth > kLargestTexture) return core::failed("hud pass: the layer's picture would be " + std::to_string(pictureWidth) + " wide, over " + std::to_string(kLargestTexture));
+void ensureLayerPicture(rhi::Device& device, LayerPicture& slot, std::uint32_t scale, std::uint32_t pictureWidth) {
   if (slot.scale != scale || slot.width != pictureWidth) {
     // The earlier picture and its set may still be read by a frame in flight: the device keeps them until the GPU is past this point.
     if (slot.picture) device.retire(slot.picture);
@@ -203,7 +198,6 @@ core::Status ensureLayerPicture(rhi::Device& device, LayerPicture& slot, const r
     slot.scale = scale;
     slot.width = pictureWidth;
   }
-  return core::done();
 }
 
 // What the layer's pass reads: its two buffers, the sheets' heap base and the pipelines of each blend, for quads and for triangles.
@@ -257,7 +251,7 @@ void recordLayerPass(rhi::CommandList& cl, const LayerDraw& draw, const Layer2d&
 
 // The layer's picture to the HUD target, shown 4:3 and centred (the target is cleared: outside the shown width it is transparent).
 // Where the layer allows it, only the rows its quads can reach are drawn, the rest stay the pass's clear (the same values: `hudResolveBands`); otherwise the whole target.
-void recordResolve(rhi::CommandList& cl, rhi::Texture& hud, rhi::Texture& layerPicture, const LayerPicture& slot, rhi::Pipeline& resolvePipeline, const Layer2d& layer) {
+void recordResolve(rhi::CommandList& cl, rhi::Texture& hud, rhi::Texture& layerPicture, const LayerPicture& slot, rhi::Pipeline& resolvePipeline, const Layer2d& layer, const HudBands* bands) {
   cl.use(&layerPicture, rhi::UseShaderRead);
   cl.use(&hud, rhi::UseRenderTarget);
   cl.beginPass(hudPass(hud));
@@ -267,14 +261,12 @@ void recordResolve(rhi::CommandList& cl, rhi::Texture& hud, rhi::Texture& layerP
   const RootConstants resolve{slot.set->baseIndex(), static_cast<float>(hud.width()), static_cast<float>(hud.height()), 0, layer.width};
   cl.setConstants(0, &resolve, 5);
   const rhi::Rect whole{0, 0, static_cast<std::int32_t>(hud.width()), static_cast<std::int32_t>(hud.height())};
-  HudBands bands;
-  const bool banded = hudResolveBands(layer, hud.width(), hud.height(), bands);
-  if (!banded) {
+  if (!bands) {
     cl.setScissor(whole);
     cl.draw(3, 0);
   } else {
-    for (std::size_t i = 0; i < bands.count; ++i) {
-      cl.setScissor({0, static_cast<std::int32_t>(bands.rows[i].first), whole.right, static_cast<std::int32_t>(bands.rows[i].end)});
+    for (std::size_t i = 0; i < bands->count; ++i) {
+      cl.setScissor({0, static_cast<std::int32_t>(bands->rows[i].first), whole.right, static_cast<std::int32_t>(bands->rows[i].end)});
       cl.draw(3, 0);
     }
     cl.setScissor(whole);   // a command list keeps its scissor across passes (the RHI's state): a later pass that sets none must not inherit a band
@@ -375,9 +367,10 @@ HudPass::~HudPass() = default;
 
 void HudPass::releaseLayerPictures() {
   Impl& m = *impl_;
+  const std::uint64_t fence = m.device->mark();   // one for all the slots
   for (LayerPicture& slot : m.layerPictures) {
-    if (slot.picture) m.device->retire(slot.picture);
-    if (slot.set) m.device->retire(slot.set);
+    if (slot.picture) m.device->retire(slot.picture, fence);
+    if (slot.set) m.device->retire(slot.set, fence);
     slot = LayerPicture{};   // (scale 0: the next record makes it)
   }
 }
@@ -395,18 +388,34 @@ core::Status HudPass::record(rhi::CommandList& cl, rhi::Texture& hud, const Laye
   if (!trianglesInOrder(layer)) return core::failed("hud pass: the layer's triangles are out of order among its quads (a quadsBefore that goes back or names quads the layer lacks)");
   SheetSlots slots;
   if (const core::Status checked = sheetSlotsOf(*m.sheets, layer, boundPictures, slots); !checked.ok()) return checked;
+  if (!validLayer2dWidth(layer.width)) return core::failed("hud pass: the layer's width " + std::to_string(layer.width) + " is outside " + std::to_string(static_cast<int>(kLayer2dWidth)) + " to " + std::to_string(static_cast<int>(kLayer2dMaxWidth)));
+  const std::uint32_t scale = hudLayerScaleFor(hud.width(), hud.height(), layer.width);
+  const std::uint32_t pictureWidth = hudLayerPictureWidth(layer.width, scale);
+  constexpr std::uint32_t kLargestTexture = 16384;   // Direct3D 12's texture size limit
+  if (pictureWidth > kLargestTexture) return core::failed("hud pass: the layer's picture would be " + std::to_string(pictureWidth) + " wide, over " + std::to_string(kLargestTexture));
+
+  HudBands bands;
+  const bool banded = hudResolveBands(layer, hud.width(), hud.height(), bands);
+  if (banded && bands.count == 0) {   // No resolve draw will read the intermediate picture. Only the transparent clear reaches the output.
+    cl.beginScope(kHudPassName);
+    cl.use(&hud, rhi::UseRenderTarget);
+    cl.beginPass(hudPass(hud));
+    cl.endPass();
+    cl.endScope();
+    return core::done();
+  }
   rhi::Buffer& buffer = *m.quadBuffers[frame % m.quadBuffers.size()];
   writeQuads(buffer, layer, slots.quads);
   rhi::Buffer& triangleBuffer = *m.triangleBuffers[frame % m.triangleBuffers.size()];
   writeTriangles(triangleBuffer, layer, slots.triangles);
 
   LayerPicture& slot = m.layerPictures[frame % m.layerPictures.size()];
-  if (const core::Status made = ensureLayerPicture(*m.device, slot, hud, layer); !made.ok()) return made;
+  ensureLayerPicture(*m.device, slot, scale, pictureWidth);
   rhi::Texture& layerPicture = *slot.picture;
 
   cl.beginScope(kHudPassName);
   recordLayerPass(cl, {buffer, triangleBuffer, m.sheets->baseIndex(), m.pipelines, m.trianglePipelines}, layer, layerPicture);
-  recordResolve(cl, hud, layerPicture, slot, *m.resolvePipeline, layer);
+  recordResolve(cl, hud, layerPicture, slot, *m.resolvePipeline, layer, banded ? &bands : nullptr);
   cl.endScope();
   return core::done();
 }

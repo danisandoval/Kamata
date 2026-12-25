@@ -138,6 +138,8 @@ struct LightRelease {
   std::uint32_t courseTable = 0;
   std::uint32_t courseKeys = 0;   // how many keys the table holds
   std::uint32_t tintScale = 0;
+  std::uint32_t sunPoints = 0;
+  std::uint32_t sunColours = 0;
 };
 
 // Where a release keeps the fog (docs/behaviour/draw-select.md 5). `courseMap` is the jump table of 0x21EA38 (one code address for each course key, each a stub that returns the
@@ -425,6 +427,7 @@ struct MenuRaceRelease {
   // K8 R7: the race's course files (the loader's state 4, the table `0x309D48`: entry `first + course`), the section of each that `0x277860`'s send uploads (`0x1E30798[course + 7]`), and the menus' sprite it shows
   // (`sprite + course % 7`, the course picture of the results page).
   std::uint32_t courseFileFirst = 0, courseFileCount = 0, courseFileSection = 0, courseSprite = 0;
+  std::uint32_t courseNameSection = 0, courseNameSprite = 0;   // results heading in the same file
   std::uint32_t boxPlateFirst = 0, boxPlateCount = 0;
   // K8 R7: the race's text file (the loader's state 7: entry `first + race mode`, installed as the layout block by `0x250848`): the information line's texts on the race-side pages.
   std::uint32_t textFileFirst = 0, textFileCount = 0;

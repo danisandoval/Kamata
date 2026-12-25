@@ -20,9 +20,13 @@ struct GlowLevels {
 };
 GlowLevels glowLevels(const view::GlowFacts& glow, float facing) {
   const float level = static_cast<float>(glow.level);
-  const float star = glow.divisor == 1 ? level * (facing - kFacingLeast) : (level * (facing - kFacingLeast)) / static_cast<float>(glow.divisor);
-  const float power = sixteenthPower(facing);
-  return {truncated(star), truncated(level * (power < 0.0f ? 0.0f : power))};
+  const float disc = glow.divisor == 1 ? level * (facing - kFacingLeast) : (level * (facing - kFacingLeast)) / static_cast<float>(glow.divisor);
+  // Four successive squares at 0x228EA8..B4. The scenery lamps reach the fourth power in a different order.
+  const float square = facing * facing;
+  const float fourth = square * square;
+  const float eighth = fourth * fourth;
+  const float power = eighth * eighth;
+  return {truncated(level * (power < 0.0f ? 0.0f : power)), truncated(disc)};
 }
 
 }  // namespace

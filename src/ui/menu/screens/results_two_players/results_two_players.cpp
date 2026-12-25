@@ -53,7 +53,7 @@ void drawPage(MenuKit& kit) {
     gradientLine(kit, 0x2739EC, 200, 0x88, 600, 0x88, a, b, 0xFFFFFF);
   }
   kit.sprite(0x273A14, 0x2F, 0xD0, 0x6B, 0xFFFFFF, 1, kit.colour(0x2739F4, 0xFB));
-  race::send(kit, 0x273A34, 0x1E307A0);
+  race::sendCourseName(kit, 0x273A34);
   if (racef.direction == 1) {
     kit.text(0x273A70, 0x11, 0x223, 0x8B, exeText(0x333FD0), kit.colour(0x273A58, 0xFA));
     race::send(kit, 0x273A88, race::kSendPacket0 + 4 * 3);

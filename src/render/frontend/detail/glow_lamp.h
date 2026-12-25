@@ -31,7 +31,7 @@ inline std::int32_t truncated(float value) { return static_cast<std::int32_t>(va
 // The facing value (`0x228D98`, `0x23B8C8`): the z of `(0, 0, -1, 1)` through the pose's rotation and the view, which is one when the pose's z axis points straight at the camera.
 inline float facingOf(const Eye& eye, const core::Mat4& pose) { return 0.0f - (pose.row[2].x * eye.forward.x + pose.row[2].y * eye.forward.y + pose.row[2].z * eye.forward.z); }
 
-// `((f f) f) f`, squared, squared again: the sixteenth power the gates scale the star by.
+// `((f f) f) f`, squared, squared again: the sixteenth power for the scenery lamps.
 inline float sixteenthPower(float f) {
   float power = f * f * f * f;
   power = power * power;

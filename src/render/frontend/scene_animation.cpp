@@ -267,7 +267,7 @@ class Animator {
     if (palette == nullptr && (runs == nullptr || !touches(*runs, base, x, y, w, h))) return Result::success(TextureId{static_cast<std::uint32_t>(texture)});
     auto expanded = assets::expandVariantRect(base, runs, palette, x, y, w, h);
     if (!expanded.ok()) return Result::failure("the animated texture " + std::to_string(texture) + ": " + expanded.error);
-    SceneTexture picture = detail::toSceneTexture(expanded.value);
+    SceneTexture picture = detail::toSceneTexture(std::move(expanded.value));
     if (w != width || h != height) picture.crop = {x, y, width, height};
     if (detail::isTranslucent(picture) && !translucent_[texture]) return Result::failure("the animated texture " + std::to_string(texture) + " has a translucent texel its base picture has none of");
     ++stats_.variantTextures;

@@ -5,6 +5,8 @@
 
 #include "assets/release.h"
 #include "assets/render_assets.h"
+#include "assets/sprite_sheet.h"
+#include "assets/texture/cpu_texture.h"
 #include "assets/texture/texture_rect.h"
 #include "check.h"
 
@@ -23,6 +25,19 @@ CpuTexture indexed(std::uint32_t width, std::uint32_t height, std::vector<std::u
   t.palette[0] = 0x80010203u;  // red 3, green 2, blue 1, opaque
   t.palette[1] = 0x40FF8040u;  // red 0x40, green 0x80, blue 0xFF, half transparent
   return t;
+}
+
+void testRgba8() {
+  const CpuTexture paletted = indexed(2, 1, {1, 0});
+  CpuTexture plain;
+  plain.width = 2;
+  plain.height = 1;
+  plain.colours = {0x40FF8040u, 0x80010203u};
+  const std::vector<std::uint8_t> expected = {0x40, 0x80, 0xFF, 127, 3, 2, 1, 255};
+  CHECK(toRgba8(paletted) == expected);
+  CHECK(toRgba8(plain) == expected);
+  CHECK(sheetOfTexture(paletted).rgba == expected);
+  CHECK(sheetOfTexture(plain).rgba == expected);
 }
 
 void testExpand() {
@@ -80,6 +95,7 @@ void testCourseIndex() {
 }  // namespace
 
 int main() {
+  testRgba8();
   testExpand();
   testTables();
   testCarTextureIndex();

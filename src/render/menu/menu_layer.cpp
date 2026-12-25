@@ -226,6 +226,10 @@ class Builder {
         [&](std::uint32_t u) {
           if (u < kRacePackets) return id < race.menuSprites.size() ? race.menuSprites[id][u] : kNoTexture;
           if (u == kRaceUploadMenus) return id < race.infoSheetSprites.size() ? race.infoSheetSprites[id] : kNoTexture;
+          if ((u & kRaceUploadKind) == kRaceUploadCourseName && id == race.courseNameSprite) {
+            const std::uint32_t course = u & ~kRaceUploadKind;
+            return course < race.courseNames.size() ? race.courseNames[course] : kNoTexture;
+          }
           if ((u & kRaceUploadKind) == kRaceUploadSlot) {
             const std::uint32_t slot = u & ~kRaceUploadKind;
             if (slot >= kCourseSlotFirst && slot < kCourseSlotFirst + kCourseSlotCount) {   // the race's course file (a race-side page)

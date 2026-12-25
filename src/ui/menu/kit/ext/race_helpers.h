@@ -18,10 +18,11 @@ view::MenuCall& helper(MenuKit& kit, Site site, std::uint32_t address, std::init
 // K8 R7 (docs/status/k8/r7.md 1): `0x21F980(chain, ..., word)`, the send of a prebuilt texture upload that closes the batch drawn since the last send. The game's word is the address of the table slot that holds the
 // upload (`0x1E30AE8 + 4n`: the common file's packet n; `0x1E307A4`: the race's title plate; `0x1E30674`: the common file's section 10; `0x1E30798 + 4k`: slot k of the table two loaders fill, the menus' `0x24C838`
 // with section k of the backdrops' entry and the race's `0x25AA78` with the race's course file of course n in slot 7 + n). Not logged by the oracle: the walks compare nothing of it; the layer builder reads it as
-// the batch's upload. `extra[0]` carries what the plate slot holds that the word cannot say (the plate, plus one); the other slots need none.
+// the batch's upload. `extra[0]` carries what the plate slot holds that the word cannot say (the plate, plus one), or the course plus one for a results heading in slot 2.
 inline constexpr std::uint32_t kSend = 0x21F980;
 inline constexpr std::uint32_t kSendPacket0 = 0x1E30AE8, kSendPlate = 0x1E307A4, kSendSection10 = 0x1E30674, kSendCourse0 = 0x1E30798;
 view::MenuCall& send(MenuKit& kit, Site site, std::uint32_t slot, std::uint32_t extra = 0);
+void sendCourseName(MenuKit& kit, Site site);
 // The title plate the race's loader `0x25AA78` (state 5) loaded into `0x1E307A4`: an index from `MenuRaceRelease::boxPlateFirst`. A Grand Prix: the record's difficulty * 5 + the class (`0x1E2D14A`); the other
 // modes their fixed plates (two players: 0x16, or 0x17 with a class).
 std::uint32_t titlePlate(MenuKit& kit);

@@ -30,6 +30,14 @@ bool cellWritten(const gs::ImageMemory& zeros, const gs::ImageMemory& ones, cons
 // The same test over two textures already read (the register's texture of each fill), for a caller that tests many cells of one register: indexed, of one size and palette, the cell's texels equal and inside.
 bool cellWritten(const CpuTexture& zeros, const CpuTexture& ones, const SpriteRecord& cell);
 
+// The register's picture of each fill, read once for a caller that tests many cells of it.
+struct RegisterPictures {
+  core::Outcome<CpuTexture> zeros, ones;
+};
+RegisterPictures readRegisterPictures(const gs::ImageMemory& zeros, const gs::ImageMemory& ones, std::uint64_t texture);
+// The picture the cell is cut from when the files wrote it (the test above), else null. It points into `pictures`.
+const CpuTexture* writtenCell(const RegisterPictures& pictures, const SpriteRecord& cell);
+
 // The rectangle (u, v, width, height) of an indexed texture, with its palette; a texel outside the texture reads index 0.
 CpuTexture cropTexture(const CpuTexture& from, std::int32_t u, std::int32_t v, std::int32_t width, std::int32_t height);
 

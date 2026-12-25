@@ -128,7 +128,7 @@ struct GlowFacts {
   float push = 0.0f;              // added to the place's z for the depth the glow is tested at
   std::uint16_t level = 0;        // the lamps' level (the status record's first level, 0 to 255)
   std::uint8_t lamps = 0;         // 0, 1 (the class with one lamp on the car's middle) or 2
-  std::uint8_t divisor = 1;       // what the star's alpha is divided by: 6 for the class 0x10, else 1
+  std::uint8_t divisor = 1;       // what the disc's alpha is divided by: 6 for the class 0x10, else 1
 };
 
 // Frames a car is drawn at when its own matrices come from somewhere other than the simulation's wheels (the opening cinematic's car rigs: `0x23E870` copies ten bone matrices into the draw record, docs/behaviour/cinematic.md 3.8):

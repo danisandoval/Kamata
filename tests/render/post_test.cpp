@@ -1125,11 +1125,13 @@ void checkFade(rhi::Device& device) {
   }
   scene.setColour(device, [](std::uint32_t, std::uint32_t) { return 0.5f; }, true);
   ScreenFades red;
+  red.colour[0] = {0.0f, 1.0f, 0.0f, 0.75f};   // hidden by the opaque fade
   red.colour[1] = {1.0f, 0.0f, 0.0f, 1.0f};   // opaque: the picture is the colour
   CHECK(run(red));
   const std::array<float, 4> opaque = sceneColourAt(device, scene.targets, 9, 9);
   CHECK(opaque[0] == 1.0f && opaque[1] == 0.0f && opaque[2] == 0.0f);
   ScreenFades bad;
+  bad.colour[1] = red.colour[1];   // hidden fades still require validation
   bad.colour[0] = {0.0f, 0.0f, 0.0f, 1.5f};
   rhi::CommandList* cl = device.begin();
   CHECK(!fade.record(*cl, bad).ok());

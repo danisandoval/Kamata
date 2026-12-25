@@ -260,6 +260,8 @@ void MenuLayers::useRace(const assets::MenuRaceTables& tables, std::uint32_t com
     out.infoSheetSprites.push_back(info);
   }
   plateArt(out);
+  out.courseNameSprite = art_.raceCourseNameSprite;
+  for (const std::int32_t sheet : art_.raceCourseNames) out.courseNames.push_back(sheetId(sheet));
   out.courseSprite = art_.raceCourseSprite;
   for (const std::int32_t sheet : art_.raceCourses) out.courses.push_back(sheetId(sheet));
   out.glyphAdvances = tables.glyphAdvances;

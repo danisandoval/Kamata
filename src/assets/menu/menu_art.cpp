@@ -420,11 +420,12 @@ core::Status playSources(const MenuArt& art, const std::vector<std::span<const s
 
 // The race's own uploads the race-side pages show (K8 R7): one record's cell from one entry (a chain, or `section` of a pack); interned under a source number past the menus' own (the key only keeps the sheets apart).
 // -1 when the upload does not write the cell (or is not a chain: that race's picture draws nothing). Played on the threads like the sources, and built in their order.
+enum class RacePicture { Plate, Course, CourseName };
 struct RaceUpload {
   std::uint32_t entry;
   std::int32_t section;
   SpriteRecord record;
-  bool plate;   // a title plate (else a course file)
+  RacePicture kind;
   std::vector<std::uint8_t> bytes;
   std::vector<FoundPicture> pictures;   // the record's picture, when the entry (or its section) is a chain that writes its cell
   std::string error;    // an exception the play threw (memory): the build fails. A chain that does not play is not an error: `chain` stays false and the picture draws nothing
@@ -434,23 +435,37 @@ struct RaceUpload {
 std::vector<RaceUpload> planRaceUploads(MenuArt& art, const MenuRaceRelease& race) {
   std::vector<RaceUpload> uploads;
   if (art.raceBox.width > 0) {
-    for (std::uint32_t k = 0; k < race.boxPlateCount; ++k) uploads.push_back({race.boxPlateFirst + k, -1, art.raceBox, true, {}});
+    for (std::uint32_t k = 0; k < race.boxPlateCount; ++k) uploads.push_back({race.boxPlateFirst + k, -1, art.raceBox, RacePicture::Plate, {}});
   }
   if (race.courseFileCount > 0) art.raceCourseSprite = race.courseSprite;
+  if (race.courseFileCount > 0) art.raceCourseNameSprite = race.courseNameSprite;
   art.raceInfoSheetEntry = race.infoSheetEntry;
   for (std::uint32_t course = 0; course < race.courseFileCount; ++course) {
     const std::uint32_t sprite = race.courseSprite + course % 7;
     if (sprite >= art.sprites.size()) break;
-    uploads.push_back({race.courseFileFirst + course, static_cast<std::int32_t>(race.courseFileSection), art.sprites[sprite].record, false, {}});
+    uploads.push_back({race.courseFileFirst + course, static_cast<std::int32_t>(race.courseFileSection), art.sprites[sprite].record, RacePicture::Course, {}});
+    if (race.courseNameSprite < art.sprites.size())
+      uploads.push_back({race.courseFileFirst + course, static_cast<std::int32_t>(race.courseNameSection), art.sprites[race.courseNameSprite].record, RacePicture::CourseName, {}});
   }
   return uploads;
 }
 
 core::Status readUploadBytes(GameFiles& game, std::vector<RaceUpload>& uploads) {
+  std::uint32_t previous = ~0u;
+  std::vector<std::uint8_t> file;
   for (RaceUpload& upload : uploads) {
-    auto bytes = game.archive().readUnpacked(upload.entry);
-    if (!bytes.ok()) return core::failed(std::string(upload.plate ? "the title plate: " : "the course file: ") + "entry " + std::to_string(upload.entry) + ": " + bytes.error);
-    upload.bytes = std::move(bytes.value);
+    if (upload.entry != previous) {
+      auto bytes = game.archive().readUnpacked(upload.entry);
+      if (!bytes.ok()) return core::failed("race art entry " + std::to_string(upload.entry) + ": " + bytes.error);
+      file = std::move(bytes.value);
+      previous = upload.entry;
+    }
+    if (upload.section < 0) {
+      upload.bytes = std::move(file);
+    } else {
+      const auto part = r5PackSection(file, static_cast<std::uint32_t>(upload.section));
+      if (part.ok()) upload.bytes.assign(part.value.begin(), part.value.end());
+    }
   }
   return core::done();
 }
@@ -460,14 +475,9 @@ void playUploads(std::vector<RaceUpload>& uploads, unsigned threads) {
   core::runPulled(uploads.size(), threads, [&](std::size_t k) {
     RaceUpload& upload = uploads[k];
     try {   // the work must not throw
-      std::span<const std::uint8_t> chain = upload.bytes;
-      if (upload.section >= 0) {
-        const auto part = r5PackSection(upload.bytes, static_cast<std::uint32_t>(upload.section));
-        if (!part.ok()) return;
-        chain = part.value;
-      }
+      if (upload.bytes.empty()) return;
       auto played = std::make_unique<PlayedSource>();
-      if (!playSource(chain, *played).ok()) return;   // not a chain: that race's picture draws nothing
+      if (!playSource(upload.bytes, *played).ok()) return;   // not a chain: that race's picture draws nothing
       MenuSprite one;
       one.record = upload.record;
       const RegisterRects uploadRects = rectsOf(FinderTables{std::span<const MenuSprite>(&one, 1), {}, {}, {}, kNoShiftedSprite, 0, {}});
@@ -483,10 +493,14 @@ void playUploads(std::vector<RaceUpload>& uploads, unsigned threads) {
 core::Status internUploads(MenuArt& art, Builder& builder, std::vector<RaceUpload>& uploads) {
   std::int32_t key = static_cast<std::int32_t>(art.sources.size());
   for (RaceUpload& upload : uploads) {
-    if (!upload.error.empty()) return core::failed(std::string(upload.plate ? "the title plate: " : "the course file: ") + upload.error);
+    if (!upload.error.empty()) return core::failed(std::string(upload.kind == RacePicture::Plate ? "the title plate: " : "the course file: ") + upload.error);
     const std::int32_t sheet = upload.pictures.empty() ? -1 : builder.intern(key, upload.pictures.front());
     ++key;
-    (upload.plate ? art.raceBoxPlates : art.raceCourses).push_back(sheet);
+    switch (upload.kind) {
+      case RacePicture::Plate: art.raceBoxPlates.push_back(sheet); break;
+      case RacePicture::Course: art.raceCourses.push_back(sheet); break;
+      case RacePicture::CourseName: art.raceCourseNames.push_back(sheet); break;
+    }
     upload.pictures = {};
   }
   return core::done();
@@ -511,6 +525,8 @@ core::Outcome<MenuArt> buildMenuArt(GameFiles& game, const ExecutableImage& imag
   std::vector<RaceUpload> uploads = planRaceUploads(art, release.menu.race);
   if (const core::Status s = readUploadBytes(game, uploads); !s.ok()) return Result::failure(s.error);
   if (stop.stop_requested()) return Result::failure(kMenuArtStopped);
+  // Keep the existing sheet indices stable while reading both sections of each course together.
+  std::stable_partition(uploads.begin(), uploads.end(), [](const RaceUpload& u) { return u.kind != RacePicture::CourseName; });
   playUploads(uploads, threads);
   if (const core::Status s = internUploads(art, builder, uploads); !s.ok()) return Result::failure(s.error);
   const std::uint32_t modeSprite = release.menu.modePictureSprite;

@@ -74,6 +74,8 @@ struct MenuArt {
   std::vector<std::int32_t> raceBoxPlates;
   // The course picture of the race-side pages (K8 R7, `MenuRaceRelease::courseFile*`): by course, the menus' sprite `courseSprite + course % 7` cut from the course file's section (an index of `sheets`, -1 for none).
   std::vector<std::int32_t> raceCourses;
+  std::vector<std::int32_t> raceCourseNames;   // results headings by course, same sheet convention
+  std::uint32_t raceCourseNameSprite = ~0u;
   std::uint32_t raceCourseSprite = ~0u;
   std::uint32_t raceInfoSheetEntry = 0;   // the entry of `sources` the race's information line sends (`MenuRaceRelease::infoSheetEntry`; 0: none)
 };

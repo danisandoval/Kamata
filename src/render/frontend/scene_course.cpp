@@ -2,6 +2,7 @@
 #include <optional>
 #include <string>
 
+#include "assets/geometry/units.h"
 #include "render/frontend/detail/scene_parts.h"
 #include "render/frontend/pass_behaviour.h"
 
@@ -281,6 +282,11 @@ core::Outcome<TextureId> findTexture(const std::vector<geo::TextureKey>& keys, c
 core::Status addCourse(SceneBuilder& builder, const assets::RenderCourse& course, const TextureTable& table, MipRule rule) {
   const CourseTextures textures{table, rule};
   Scene& scene = builder.scene();
+  scene.sun.enabled = course.sun.enabled;
+  for (std::size_t i = 0; i < 3; ++i) {
+    scene.sun.position[i] = course.sun.position[i] * geo::kPositionUnit;
+    scene.sun.colour[i] = course.sun.colour[i] / 255.0f;
+  }
   for (std::size_t b = 0; b < course.geometry.blocks.size(); ++b) {
     std::array<MeshDraws, 2> passes;
     for (std::size_t p = 0; p < 2; ++p) {

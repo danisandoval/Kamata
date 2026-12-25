@@ -1038,6 +1038,18 @@ void testRaceSends() {
     plain.calls = {sprite(1, 10), helperCall(0x2583A0, {3})};
     CHECK(textureAt(buildMenuLayer(plain, art, text, 640.0f), 10) == kMenus);
   }
+  {   // Slot 2 belongs to the current course on results pages, and to the backdrop on ordinary menus.
+    MenuLayerArt results = art;
+    results.race.courseNameSprite = 1;
+    results.race.courseNames = {kCourse2, kPlate5};
+    results.backdropSlots.assign(2, {});
+    for (auto& slots : results.backdropSlots) slots.fill(kNoTexture);
+    results.backdropSlots[1][2] = kCommon3;
+    view::MenuCallFrame frame;
+    frame.calls = {sprite(1, 10), send(0x1E307A0, 1), sprite(1, 20), send(0x1E307A0, 2), sprite(1, 30), send(0x1E307A0)};
+    const MenuLayerResult r = buildMenuLayer(frame, results, text, 640.0f);
+    CHECK(textureAt(r, 10) == kCourse2 && textureAt(r, 20) == kPlate5 && textureAt(r, 30) == kCommon3);
+  }
   {   // K8 U6: a menus' own page (no race art) with the menus' slots: each sprite takes the section its batch's send uploaded (slot 7 + n the course n, 14 + n the time of day n), whatever the course art says
     constexpr TextureId kSlot8{0x80000608u}, kSlot15{0x80000615u};
     MenuLayerArt menus = art;

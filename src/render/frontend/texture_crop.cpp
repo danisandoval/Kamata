@@ -278,14 +278,14 @@ void keepMenusWhole(SamplerBoxes& boxes, const SceneMenuFloor& floor, const Scen
 
 TextureCrops planTextureCrops(const Scene& scene, CropOptions options) {
   // Every field of the scene, so that a new one does not compile until it is handled here (as `hashScene` binds them).
-  const auto& [meshes, materials, textures, courseBlocks, courseLamps, sky, cars, props, scenery, shadowMaterial, wheelFacing, reflection, smoke, haloMaterial, trails, sparks, effects, cinematic, menus,
+  const auto& [meshes, materials, textures, courseBlocks, sun, courseLamps, sky, cars, props, scenery, shadowMaterial, wheelFacing, reflection, smoke, haloMaterial, trails, sparks, effects, cinematic, menus,
                animation] = scene;
   static_cast<void>(animation);   // the animated variants are made after the plan (`addAnimatedVariants`), each cut with the same rule (`cropAxis`)
   // Read through the samplers below, not samplers themselves: the meshes, the materials and the textures.
   static_cast<void>(meshes), static_cast<void>(materials), static_cast<void>(textures);
   // Sample no texture: the shadow volumes and the course glow's halo (their passes read none; an untextured material each in every scene the builder makes), the wheels' facing points and the effects'
   // numbers.
-  static_cast<void>(shadowMaterial), static_cast<void>(haloMaterial), static_cast<void>(wheelFacing), static_cast<void>(effects);
+  static_cast<void>(sun), static_cast<void>(shadowMaterial), static_cast<void>(haloMaterial), static_cast<void>(wheelFacing), static_cast<void>(effects);
   SamplerBoxes boxes(scene, options);
   const auto& [character] = cinematic;
   const auto& [floor, models, sweep] = menus;
@@ -334,7 +334,7 @@ core::Outcome<TextureCropStats> applyTextureCrops(Scene& scene, std::span<const 
       const CropRect area = crop.rect ? *crop.rect : CropRect{0, 0, width, height};
       auto expanded = assets::expandTextureRect(*sources[t], area.x, area.y, area.width, area.height);
       if (!expanded.ok()) return Result::failure("texture " + std::to_string(t) + ": " + expanded.error);
-      scene.textures[t] = detail::toSceneTexture(expanded.value);
+      scene.textures[t] = detail::toSceneTexture(std::move(expanded.value));
       if (crop.rect) scene.textures[t].crop = {crop.rect->x, crop.rect->y, width, height};
     } else if (crop.rect) {
       scene.textures[t] = cropTexture(scene.textures[t], *crop.rect);

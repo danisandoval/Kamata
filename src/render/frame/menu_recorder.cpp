@@ -24,7 +24,12 @@ struct SizedMenu {
   SizedMenu(rhi::Device& device, std::uint32_t w, std::uint32_t h) : picture(makeHudTarget(device, w, h)), over(device, picture) {}
   std::shared_ptr<rhi::Texture> picture;
   MenuOverPass over;
+  // The layer the HUD target holds, when its picture depends on the layer and the sheets alone (quads only); nothing when it does not.
+  std::optional<Layer2d> cached;
 };
+
+// The most quads of a layer a copy is kept of.
+constexpr std::size_t kMaxCachedQuads = 512;
 
 }  // namespace
 
@@ -38,6 +43,7 @@ struct MenuRecorder::Impl {
   std::unique_ptr<MenuFigurePass> figure;       // made at the first draw that brings a figure (the main menu)
   std::vector<std::uint64_t> fences;   // the last menu to use each slot of the pass's buffers
   std::uint64_t menus = 0;
+  std::uint64_t reused = 0;   // layers the HUD target already held
   bool prepared = false;   // `prepare` drew a layer that `compose` has not put over an output yet
 
   core::Outcome<std::uint64_t> record(const Layer2d& layer, const CourseCardTrail* trailRecord, const MenuFigureDraw* figureRecord, bool newTick, bool clearFirst, rhi::Texture& output, std::uint32_t finalUse);
@@ -58,9 +64,12 @@ MenuRecorder::MenuRecorder(rhi::Device& device, std::span<const assets::HudSheet
 
 MenuRecorder::~MenuRecorder() = default;
 
+std::uint64_t MenuRecorder::reusedLayers() const { return impl_->reused; }
+
 void MenuRecorder::replaceSheet(std::size_t index, const assets::HudSheet& sheet) {
   Impl& m = *impl_;
   for (const std::uint64_t fence : m.fences) m.device.wait(fence);   // the GPU is done with every menu that read the sheets
+  if (m.sized) m.sized->cached.reset();
   m.sheets->replace(index, sheet);
 }
 
@@ -105,7 +114,16 @@ core::Status MenuRecorder::Impl::recordLayer(rhi::CommandList& cl, unsigned slot
   if (figureShown && trailRecord != nullptr && trailRecord->drawn) return core::failed("menu recorder: a course card trail and a silhouette in one layer");
   // The course card's trail (K8 U6): advanced once a game tick, bound on every draw that may show it.
   std::array<std::uint32_t, 2> bound{};
-  const bool trailShown = trailRecord != nullptr && (trailRecord->drawn || (namesBoundPicture(layer) && !figureShown));
+  const bool usesBound = !figureShown && namesBoundPicture(layer);
+  const bool trailShown = trailRecord != nullptr && (trailRecord->drawn || usesBound);
+  // A tick alone says nothing about whether the layer changed, so the layer itself is compared.
+  const bool cacheable = !figureShown && !usesBound && !trailShown && (!trailRecord || !trailRecord->reset) &&
+                         layer.triangles.empty() && layer.quads.size() <= kMaxCachedQuads;
+  if (cacheable && sized->cached == layer) {
+    ++reused;
+    return core::done();
+  }
+  sized->cached.reset();
   if (trailRecord != nullptr && (trailShown || trailRecord->reset)) {
     if (!trail) trail = std::make_unique<CourseCardTrailPass>(device, static_cast<std::uint32_t>(fences.size()));
     const std::uint32_t scale = hudLayerScaleFor(width, height, layer.width);
@@ -128,7 +146,9 @@ core::Status MenuRecorder::Impl::recordLayer(rhi::CommandList& cl, unsigned slot
     bound[0] = *picture;
   }
   const std::span<const std::uint32_t> boundPictures = trailShown || figureShown ? std::span<const std::uint32_t>(bound) : std::span<const std::uint32_t>();
-  return pass.record(cl, *sized->picture, layer, slot, boundPictures);
+  auto result = pass.record(cl, *sized->picture, layer, slot, boundPictures);
+  if (result.ok() && cacheable) sized->cached = layer;
+  return result;
 }
 
 core::Status MenuRecorder::Impl::recordOver(rhi::CommandList& cl, bool clearFirst, rhi::Texture& output, std::uint32_t finalUse) {
@@ -160,7 +180,7 @@ core::Outcome<std::uint64_t> MenuRecorder::Impl::record(const Layer2d& layer, co
 
 core::Outcome<std::uint64_t> MenuRecorder::Impl::prepare(const Layer2d& layer, const CourseCardTrail& trailRecord, const MenuFigureDraw& figureRecord, bool newTick, std::uint32_t width, std::uint32_t height) {
   using Result = core::Outcome<std::uint64_t>;
-  prepared = false;   // (a layer prepared and never composed, a picture that failed between, is dropped: the HUD target is drawn again)
+  prepared = false;   // (a layer prepared and never composed, a picture that failed between, is dropped: the HUD target is drawn again unless it already holds the next layer)
   sizeFor(width, height);
   const unsigned slot = static_cast<unsigned>(menus % fences.size());
   device.wait(fences[slot]);   // the GPU is done with this slot's HUD buffers

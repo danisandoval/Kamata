@@ -86,12 +86,21 @@ bool cellWritten(const CpuTexture& zeros, const CpuTexture& ones, const SpriteRe
 bool cellWritten(const RegisterWindow& zeros, const RegisterWindow& ones, const SpriteRecord& cell) { return cellWrittenIn(viewOf(zeros), viewOf(ones), cell); }
 
 bool cellWritten(const gs::ImageMemory& zeros, const gs::ImageMemory& ones, const SpriteRecord& sprite, CpuTexture& picture) {
-  const RegisterFields fields = parseTextureRegister(sprite.texture);
-  const auto a = readRegisterTexture(zeros, fields, std::nullopt);
-  const auto b = readRegisterTexture(ones, fields, std::nullopt);
-  if (!a.ok() || !b.ok() || !cellWritten(a.value, b.value, sprite)) return false;
-  picture = a.value;
+  const RegisterPictures pictures = readRegisterPictures(zeros, ones, sprite.texture);
+  const CpuTexture* written = writtenCell(pictures, sprite);
+  if (written == nullptr) return false;
+  picture = *written;
   return true;
+}
+
+RegisterPictures readRegisterPictures(const gs::ImageMemory& zeros, const gs::ImageMemory& ones, std::uint64_t texture) {
+  const RegisterFields fields = parseTextureRegister(texture);
+  return {readRegisterTexture(zeros, fields, std::nullopt), readRegisterTexture(ones, fields, std::nullopt)};
+}
+
+const CpuTexture* writtenCell(const RegisterPictures& pictures, const SpriteRecord& cell) {
+  if (!pictures.zeros.ok() || !pictures.ones.ok() || !cellWritten(pictures.zeros.value, pictures.ones.value, cell)) return nullptr;
+  return &pictures.zeros.value;
 }
 
 CpuTexture cropTexture(const CpuTexture& from, std::int32_t u, std::int32_t v, std::int32_t width, std::int32_t height) { return cropIn(viewOf(from), u, v, width, height); }
@@ -102,12 +111,7 @@ RgbaSheet sheetOfTexture(const CpuTexture& source) {
   RgbaSheet sheet;
   sheet.width = source.width;
   sheet.height = source.height;
-  const std::vector<std::uint32_t> colours = toColours(source);
-  sheet.rgba.reserve(colours.size() * 4);
-  for (const std::uint32_t word : colours) {
-    const std::uint32_t c = expandGameColour(word);
-    sheet.rgba.insert(sheet.rgba.end(), {static_cast<std::uint8_t>(c & 0xFF), static_cast<std::uint8_t>((c >> 8) & 0xFF), static_cast<std::uint8_t>((c >> 16) & 0xFF), static_cast<std::uint8_t>(c >> 24)});
-  }
+  sheet.rgba = toRgba8(source);
   return sheet;
 }
 

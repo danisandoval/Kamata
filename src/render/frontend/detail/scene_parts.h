@@ -25,6 +25,8 @@ core::Outcome<TextureId> findTexture(const std::vector<assets::geometry::Texture
 
 // One texture as the scene holds it, and whether any texel's alpha is below 255.
 SceneTexture toSceneTexture(const assets::RenderTexture& texture);
+// A freshly expanded texture hands its mip buffers to the scene.
+SceneTexture toSceneTexture(assets::RenderTexture&& texture);
 bool isTranslucent(const SceneTexture& texture);
 
 // The course's blocks (passes 0 and 1: the strips, the billboards and the window glass's redraws; the glow and the flares are K3b's) and its sky. Fails for a draw whose texture

@@ -180,17 +180,45 @@ void run(rhi::Device& device) {
 
   std::printf("    the menu recorder draws a figure with a trail record that is not drawn\n");
   {
-    MenuRecorder recorder(device, std::vector<assets::HudSheet>{}, 2);
+    const assets::HudSheet red{1, 1, {255, 0, 0, 255}}, green{1, 1, {0, 255, 0, 255}};
+    MenuRecorder recorder(device, std::vector<assets::HudSheet>{red}, 2);
     rhi::TextureDesc desc;
     desc.fmt = rhi::Format::RGBA8Unorm, desc.w = 640, desc.h = 480, desc.usage = rhi::UseRenderTarget | rhi::UseCopySrc, desc.name = "menu figure recorder output";
     const auto output = device.createTexture(desc);
     const Rig rig{640, 480, 640.0f};
+    auto still = rectangle(rig, 10, 10, 50, 50);
+    const auto drawStill = [&]() {
+      CHECK(recorder.draw(still, true, *output, rhi::UseCopySrc).ok());
+      return readTexture(device, *output);
+    };
+    const auto original = drawStill();
+    CHECK(drawStill() == original);
+    still.quads.front().x += 50.0f;
+    CHECK(drawStill() != original);
+    still.quads.front().x -= 50.0f;
+    CHECK(drawStill() == original);
+    // A layer the target holds is not drawn again, until a sheet it may read is replaced.
+    still.quads.front().texture = kFirstHudTexture;
+    still.quads.front().colour = {1, 1, 1, 1};
+    const auto sheetRed = drawStill();
+    std::uint64_t reused = recorder.reusedLayers();
+    CHECK(drawStill() == sheetRed && recorder.reusedLayers() == reused + 1);
+    recorder.replaceSheet(0, green);
+    CHECK(drawStill() != sheetRed && recorder.reusedLayers() == reused + 1);
+    // `prepare` and `compose` share the copy, and another output size starts again.
+    reused = recorder.reusedLayers();
+    CHECK(recorder.prepare(still, CourseCardTrail{}, MenuFigureDraw{}, true, 640, 480).ok() && recorder.compose(true, *output, rhi::UseCopySrc).ok());
+    CHECK(recorder.reusedLayers() == reused + 1);
+    CHECK(recorder.prepare(still, CourseCardTrail{}, MenuFigureDraw{}, true, 1280, 960).ok() && recorder.reusedLayers() == reused + 1);
+    still = rectangle(rig, 10, 10, 50, 50);
+    CHECK(drawStill() == original);
     const Layer2d layer = showing(rig, {0, 0.5f, 0.35f, 0.5625f});
     const CourseCardTrail trail;   // nothing drawn: the main menu's record
     MenuFigureDraw figure;
     addRectangle(figure, 100.0f, 100.0f, 300.0f, 300.0f);
     CHECK(recorder.draw(layer, trail, figure, true, true, *output, rhi::UseCopySrc).ok());    // a new tick draws the picture
     CHECK(recorder.draw(layer, trail, figure, false, true, *output, rhi::UseCopySrc).ok());   // a draw between ticks binds it again
+    CHECK(drawStill() == original);
     MenuFigureDraw big;
     big.triangles.assign(kMaxMenuFigureTriangles + 1, {0, 0, 1, 0, 0, 1});
     CHECK(!recorder.draw(layer, trail, big, true, true, *output, rhi::UseCopySrc).ok());      // over the capacity: refused

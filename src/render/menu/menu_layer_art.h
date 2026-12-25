@@ -97,6 +97,7 @@ inline constexpr std::uint32_t kRaceDefaultPacket = 4;   // the packet of a draw
 // (24 slots: 0 to 6 and 21 to 23 the course lists' pictures and washes, 7 + n the course n's picture, 14 + n the time of day n's), the race's (`0x25AA78`) puts the race's course file of course n in slot 7 + n.
 inline constexpr std::uint32_t kRaceUploadPlate = 0x1000, kRaceUploadSlot = 0x2000, kRaceUploadKind = 0xF000, kRaceUploadNone = 0xFFFFFFFFu;
 inline constexpr std::uint32_t kMenuSlots = 24, kCourseSlotFirst = 7, kCourseSlotCount = 7;
+inline constexpr std::uint32_t kRaceUploadCourseName = 0x5000;
 inline constexpr std::uint32_t kRaceUploadMenus = 0x3000;   // the information line's sheet (`MenuRaceArt::infoSheetSprites`)
 // K8 music player: the file the packet writer `0x258350(n)` sends, slot n of `0x1E30670` (`kRaceUploadWriter | n`); read on a race-side page only (`writerUploadOf`).
 inline constexpr std::uint32_t kRaceUploadWriter = 0x4000;
@@ -136,6 +137,8 @@ struct MenuRaceArt {
   // The course picture of `0x277860` on a race-side page: the menus' sprite `courseSprite + course % 7` drawn from the race's course file's upload (slot 7 + course), by course (kNoTexture: none).
   std::uint32_t courseSprite = ~0u;
   std::vector<TextureId> courses;
+  std::uint32_t courseNameSprite = ~0u;
+  std::vector<TextureId> courseNames;   // race slot 2, indexed by course
 };
 
 struct MenuLayerArt {

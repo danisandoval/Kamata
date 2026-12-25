@@ -112,7 +112,7 @@ void drawRules(MenuKit& kit) {
     gradientLine(kit, 0x270EF0, 200, 0x88, 600, 0x88, a, b, 0xFFFFFF);
   }
   kit.sprite(0x270F18, 0x2F, 0xD0, 0x6B, 0xFFFFFF, 1, kit.colour(0x270EF8, 0xFB));
-  race::send(kit, 0x270F38, 0x1E307A0);   // the table slot 0x1E307A0 (a common-file upload)
+  race::sendCourseName(kit, 0x270F38);
 }
 
 // State 0xD's picture after the list (`0x270C78` case 0xD): the fade from black over the first 90 ticks of the scene's counter (`0x1E30818`), the box through a fading colour, then the trophy turning ((t + 91)

@@ -146,7 +146,7 @@ struct Rig {
 }  // namespace
 
 // The cars' lamp glow (docs/behaviour/car-lamp-glow.md): a visible car whose lamps are lit and whose front points at the camera is one draw of the lamp-glow pass, 50 vertices and 36 triangles a lamp; the
-// star's alpha is the level times the facing value less a half, shifted right by three, the disc's alpha the level times the facing value's sixteenth power, the ring's centre one and its rim's blue 0x50;
+// disc's alpha uses the linear term, the star's alpha the sixteenth power shifted right by three, the ring's centre one and its rim's blue 0x50;
 // lamps that are off, a car that faces away, a car that is not drawn and an unposed camera draw nothing.
 void checkCarGlow() {
   Rig rig;
@@ -169,17 +169,34 @@ void checkCarGlow() {
   CHECK(s.draws[kGlow].size() == 1 && s.effects.vertices.size() == 100 && s.effects.indices.size() == 216 && s.draws[kGlow][0].indexCount == 216 && s.draws[kGlow][0].mesh == kEffectMesh);
   if (s.draws[kGlow].size() != 1 || s.effects.vertices.size() != 100) return;
   const std::vector<SceneVertex>& v = s.effects.vertices;
-  // Facing 1: the star's level is trunc(255 x 0.5) = 127 and its alpha 127 >> 3 = 15; the disc's alpha is 255 (over 128). Vertex 0 is the star's centre, 1 its rim (black), 13 to 36 the spikes, 37 the ring's centre, 38 its rim.
-  CHECK(v[0].colour[3] == 15.0f / 128.0f && v[0].colour[0] == 1.0f && v[1].colour[3] == 0.0f && v[1].colour[0] == 0.0f && v[0].colourB[2] == 255.0f / 128.0f);
-  CHECK(v[13].colour[0] == 0.0f && v[13].colour[3] == 0.0f && v[15].colour[3] == 15.0f / 128.0f && v[15].colour[0] == 1.0f);
+  // Facing 1: the disc takes trunc(255 x 0.5) = 127 and the star takes 255 >> 3 = 31. Vertex 0 is the star's centre, 1 its rim (black), 13 to 36 the spikes, 37 the ring's centre, 38 its rim.
+  CHECK(v[0].colour[3] == 31.0f / 128.0f && v[0].colour[0] == 1.0f && v[1].colour[3] == 0.0f && v[1].colour[0] == 0.0f && v[0].colourB[2] == 127.0f / 128.0f);
+  CHECK(v[13].colour[0] == 0.0f && v[13].colour[3] == 0.0f && v[15].colour[3] == 31.0f / 128.0f && v[15].colour[0] == 1.0f);
   CHECK(v[37].colour[3] == 1.0f && v[38].colour[3] == 0.0f && v[38].colour[0] == 1.0f && v[38].colour[2] == 80.0f / 128.0f);
   // The scale is at least 1.5: the disc's radius is 1.3 columns times it, and the star's streaks at its points 3 and 9 lie above and below the centre on the centre's column, 9 lines (18 halved) from it.
   const float perLine = (v[4].position[1] - v[0].position[1]) / (9.0f * v[0].normal[2] / 1.3f);
   CHECK(v[0].normal[2] >= 1.95f - 1e-5f && perLine > 0.0f && near(v[4].position[0], v[0].position[0], 1e-5f) && near(v[10].position[1] - v[0].position[1], v[0].position[1] - v[4].position[1], 1e-5f));
-  // The class whose star is divided by six: trunc(127.5 / 6) = 21, shifted 2. One lamp: half the geometry.
+  // Class 0x10 divides only the disc by six, trunc(127.5 / 6) = 21. One lamp: half the geometry.
   for (view::ViewFacts* facts : {&rig.previous, &rig.current}) facts->cars[0].glow.divisor = 6, facts->cars[0].glow.lamps = 1;
   const auto single = rig.build({}, 1.0f, 0);
-  CHECK(single.ok() && single.value.stream.effects.vertices.size() == 50 && single.value.stream.effects.vertices[0].colour[3] == 2.0f / 128.0f);
+  CHECK(single.ok() && single.value.stream.effects.vertices.size() == 50 && single.value.stream.effects.vertices[0].colour[3] == 31.0f / 128.0f &&
+        single.value.stream.effects.vertices[0].colourB[2] == 21.0f / 128.0f);
+  const auto checkAngle = [&](float facing, float side, std::uint16_t level, float disc, float star) {
+    for (view::ViewFacts* facts : {&rig.previous, &rig.current}) {
+      auto& car = facts->cars[0];
+      place(car, -facing);
+      car.pose.row[2].x = side;
+      car.pose.row[0] = {-facing, 0.0f, -side, 0.0f};
+      car.glow.level = level;
+    }
+    const auto angled = rig.build({}, 1.0f, 0);
+    CHECK(angled.ok() && angled.value.stream.effects.vertices.size() == 100 && angled.value.stream.effects.vertices[0].colour[3] == star / 128.0f &&
+          angled.value.stream.effects.vertices[0].colourB[2] == disc / 128.0f);
+  };
+  // Facing 0.8 leaves a visible disc while the star falls below one alpha step (7 >> 3).
+  checkAngle(0.8f, 0.6f, 255, 76.0f, 0.0f);
+  // Four squares give 31 before shifting at this boundary. The scenery lamps' order gives 32.
+  checkAngle(0.87855667f, 0.477637f, 254, 96.0f, 3.0f);
   // Nothing: lamps off, a car that faces away, a car not drawn, an unposed camera.
   for (view::ViewFacts* facts : {&rig.previous, &rig.current}) facts->cars[0].glow.lamps = 0;
   CHECK(rig.build({}, 1.0f, 0).value.stream.draws[kGlow].empty());

@@ -30,7 +30,9 @@ call "%VSROOT%\VC\Auxiliary\Build\vcvars64.bat" >nul || exit /b 1
 rem clang-cl ships with the Build Tools; append it so cl stays the MSVC one.
 set "PATH=%PATH%;%VSROOT%\VC\Tools\Llvm\x64\bin"
 cd /d "%~dp0.." || exit /b 1
-cmake --preset %PRESET% || exit /b 1
+set "INPUTS="
+if "%KAMATA_RELEASE_INPUTS%"=="1" set "INPUTS=-C scripts/release_inputs.cmake"
+cmake --preset %PRESET% %INPUTS% || exit /b 1
 py -I scripts\check_deps_prefix.py local\build\%PRESET% || exit /b 1
 cmake --build --preset %PRESET% || exit /b 1
 if /i "%MODE%"=="build" exit /b 0

@@ -81,11 +81,19 @@ struct WheelFacingPoints {
   std::array<std::array<std::array<float, 3>, 3>, 2> points{};
 };
 
+// The sky point projected by the race camera and the glare tint in byte units (COURSE_MODEL.md 12).
+struct RenderSun {
+  std::array<float, 3> position{};
+  std::array<float, 3> colour{};
+  bool enabled = false;
+};
+
 struct RenderCourse {
   geometry::CourseGeometry geometry;
   geometry::CourseProps props;
   std::vector<PropPlacement> propPlacements;   // where the props stand, in the game's draw order (the course group's list in the executable)
   geometry::TextureKey redrawTexture;          // the picture the window glass's redraw batches are drawn with (`geometry::readRedrawTexture`; it is in `RenderAssets::courseTextures`)
+  RenderSun sun;
 };
 
 // The pictures the reflection map of every car is made of (docs/formats/ENV_MAP.md 2), expanded to colour with one level: the sky (mode 2's base), and the strips of modes 1, 2 and 3.

@@ -271,6 +271,8 @@ void printSourceListing(const assets::MenuArt& art) {
   for (const std::int32_t sheet : art.raceBoxPlates) std::printf(" %d", sheet);
   std::printf("\nrace courses (sprite %u + course %% 7):", art.raceCourseSprite);
   for (const std::int32_t sheet : art.raceCourses) std::printf(" %d", sheet);
+  std::printf("\nrace course names (sprite %u):", art.raceCourseNameSprite);
+  for (const std::int32_t sheet : art.raceCourseNames) std::printf(" %d", sheet);
   std::printf("\n");   // not mixed into the digest: a listing only
   for (std::size_t i = 0; i < art.sprites.size(); ++i) {
     const assets::MenuSprite& sprite = art.sprites[i];
@@ -371,6 +373,7 @@ int runMenuArt(std::span<const std::string_view> args) {
     if (key == "race_sheet_pictures") return std::to_string(art.value.raceSheet.pictures.size());
     if (key == "race_box_plates") return std::to_string(std::count_if(art.value.raceBoxPlates.begin(), art.value.raceBoxPlates.end(), [](std::int32_t s) { return s >= 0; }));   // K8 R7
     if (key == "race_courses") return std::to_string(std::count_if(art.value.raceCourses.begin(), art.value.raceCourses.end(), [](std::int32_t s) { return s >= 0; }));
+    if (key == "race_course_names") return std::to_string(std::count_if(art.value.raceCourseNames.begin(), art.value.raceCourseNames.end(), [](std::int32_t s) { return s >= 0; }));
     if (key == "fonts") return std::to_string(art.value.fonts.size());
     if (key == "fonts_with_picture") return std::to_string(totals.fontsWithPicture);
     if (key == "sources") return std::to_string(art.value.sources.size());

@@ -3,6 +3,7 @@
 // and the translucency read from the indices and the palette (`assets::hasTranslucentTexel`, level by level) is the expansion's (`isTranslucent`), a palette entry no texel uses included.
 #include <cstdint>
 #include <cstdio>
+#include <utility>
 #include <vector>
 
 #include "assets/texture/cpu_texture.h"
@@ -64,6 +65,22 @@ bool translucentByIndices(const assets::CourseTexture& t) {
   return false;
 }
 
+void temporaryMipBuffersPassToTheScene() {
+  auto texture = assets::expandTexture(made(64, 4, true, false, false, 1u));
+  const SceneTexture copied = detail::toSceneTexture(texture);
+  std::vector<const std::uint32_t*> buffers;
+  for (const auto& level : texture.levels) buffers.push_back(level.data());
+  const SceneTexture moved = detail::toSceneTexture(std::move(texture));
+  CHECK(buffers.size() == 4 && copied.levels.size() == 4 && moved.levels.size() == 4);
+  if (buffers.size() != 4 || copied.levels.size() != 4 || moved.levels.size() != 4) return;
+  for (std::size_t l = 0; l < buffers.size(); ++l) {
+    CHECK(moved.levels[l].texels.data() == buffers[l]);
+    CHECK(copied.levels[l].texels.data() != buffers[l]);
+    CHECK(moved.levels[l].texels == copied.levels[l].texels);
+    CHECK(moved.levels[l].width == copied.levels[l].width && moved.levels[l].height == copied.levels[l].height);
+  }
+}
+
 void aRectangleIsTheWholeExpansionCut() {
   for (const bool indexed : {true, false}) {
     const assets::CourseTexture t = made(64, 4, indexed, false, false, indexed ? 1u : 2u);   // the last level a texel of 8
@@ -113,6 +130,7 @@ void theTranslucencyReadFromTheIndicesIsTheExpansions() {
 }  // namespace
 
 int main() {
+  temporaryMipBuffersPassToTheScene();
   aRectangleIsTheWholeExpansionCut();
   aRectangleOffTheLevelsIsRefused();
   theTranslucencyReadFromTheIndicesIsTheExpansions();

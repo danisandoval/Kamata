@@ -424,6 +424,7 @@ std::optional<std::uint32_t> raceUploadOf(const view::MenuCall& call) {
   if (slot >= kSlotPacket0 && slot < kSlotPacket0 + 4 * kSection10Packet && (slot - kSlotPacket0) % 4 == 0) return (slot - kSlotPacket0) / 4;
   if (slot == kSlotSection10) return kSection10Packet;
   if (slot == kSlotInfoSheet) return kRaceUploadMenus;
+  if (slot == kSlotCourse0 + 2 * 4 && extra > 0 && extra <= kCourseSlotCount) return kRaceUploadCourseName | (extra - 1);
   if (slot == kSlotPlate && extra > 0) return kRaceUploadPlate | (extra - 1);
   if (slot >= kSlotCourse0 && slot < kSlotCourse0 + 4 * kMenuSlots && (slot - kSlotCourse0) % 4 == 0) return kRaceUploadSlot | (slot - kSlotCourse0) / 4;
   return kRaceUploadNone;
